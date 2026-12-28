@@ -3,16 +3,21 @@
 const $ = s => document.querySelector(s), API = 'https://api.github.com/repos/albertonotario/', LISTA = 'quimera-invitados/contents/invitados.json', ACCESO = 'quimera-synth/contents/d/acceso.json';
 const WEB = 'https://albertonotario.github.io/quimera-synth/', S = crypto.subtle, enc = new TextEncoder(), el = (t, p = {}) => Object.assign(document.createElement(t), p);
 const b64 = u => { let s = ''; for (const x of new Uint8Array(u)) s += String.fromCharCode(x); return btoa(s); }, un64 = s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0));
-let token = '', data = null, busy = false;
+let token = '', sesion = '', data = null, busy = false;
 
-class Fallo extends Error { constructor(code) { super('GitHub ' + code); this.code = code; } }
+class Fallo extends Error { constructor(code) { super('Fallo ' + code); this.code = code; } }
 async function gh(path, body) {
   let r; try { r = await fetch(API + path, { method: body ? 'PUT' : 'GET', cache: 'no-store', headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' }, body: body && JSON.stringify(body) }); } catch { throw new Fallo(0); }
   if (!r.ok) throw new Fallo(r.status); return r.json();
 }
+// Entrada principal: el script del dueño en Google. Texto plano a proposito, para que el navegador no pida permiso previo que Google no contesta
+async function goo(orden, q = {}) {
+  let r; try { r = await (await fetch(CORREO, { method: 'POST', body: JSON.stringify({ orden, sesion, ...q }) })).json(); } catch { throw new Fallo('red'); }
+  if (r.error) throw new Fallo(r.error); return r;
+}
 const read = async p => { const f = await gh(p); return { sha: f.sha, json: JSON.parse(new TextDecoder().decode(un64(f.content))) }; };
 const write = (p, json, sha, message) => gh(p, { message, sha, content: b64(enc.encode(JSON.stringify(json, null, 1))) });
-const why = e => ({ 0: 'No hay conexión con GitHub. Prueba otra vez.', 401: 'GitHub no acepta esa llave. Puede estar mal copiada o caducada.', 403: 'A la llave le falta el permiso Contents, en Read and write.', 404: 'La llave no llega a los dos repositorios. Revisa que estén elegidos quimera-synth y quimera-invitados.', 409: 'La lista ha cambiado mientras tanto. Prueba otra vez.', 422: 'La lista ha cambiado mientras tanto. Prueba otra vez.' }[e.code] || 'Algo ha fallado. Prueba otra vez.');
+const why = e => ({ red: 'No hay conexión con Google. Prueba otra vez.', espera: 'Se han pedido demasiados códigos seguidos. Espera un poco y prueba otra vez.', codigo: 'Ese código no es correcto o ha caducado.', sesion: 'La sesión ha caducado. Pulsa Salir y entra otra vez.', cambio: 'La lista ha cambiado mientras tanto. Prueba otra vez.', 0: 'No hay conexión con GitHub. Prueba otra vez.', 401: 'GitHub no acepta esa llave. Puede estar mal copiada o caducada.', 403: 'A la llave le falta el permiso Contents, en Read and write.', 404: 'La llave no llega a los dos repositorios. Revisa que estén elegidos quimera-synth y quimera-invitados.', 409: 'La lista ha cambiado mientras tanto. Prueba otra vez.', 422: 'La lista ha cambiado mientras tanto. Prueba otra vez.' }[e.code] || 'Algo ha fallado. Prueba otra vez.');
 
 const newCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', out = []; while (out.length < 16) for (const x of crypto.getRandomValues(new Uint8Array(32))) if (x < 248 && out.length < 16) out.push(A[x % 31]); return 'QMR-' + out.join('').match(/.{4}/g).join('-'); };
 async function entry(mail, code, d) {   // lo mismo que hace invitar/invitar.mjs
@@ -20,15 +25,17 @@ async function entry(mail, code, d) {   // lo mismo que hace invitar/invitar.mjs
   const iv = crypto.getRandomValues(new Uint8Array(12)), c = await S.encrypt({ name: 'AES-GCM', iv }, await S.importKey('raw', k.slice(16), 'AES-GCM', false, ['encrypt']), un64(d.clave));
   return [[...k.slice(0, 16)].map(x => x.toString(16).padStart(2, '0')).join(''), { iv: b64(iv), dato: b64(c) }];
 }
-// Siempre parte de lo ultimo que hay en GitHub. Primero la lista privada y despues la web; si lo segundo falla, la persona sale como pendiente y se puede reintentar.
+async function build(d, old) { const entradas = {}; for (const [m, g] of Object.entries(d.gente)) { if (!g.id || !old[g.id]) { const [id, e] = await entry(m, g.codigo, d); g.id = id; entradas[id] = e; } else entradas[g.id] = old[g.id]; } return entradas; }
+const mine = d => { data = { d, live: new Set(Object.keys(d.entradas)) }; };
+async function changeMail(edit) { const { lista: d } = await goo('leer'); edit(d.gente); const entradas = await build(d, d.entradas); mine((await goo('guardar', { rev: d.rev, gente: d.gente, entradas })).lista); }
+// Con la llave, siempre parte de lo ultimo que hay en GitHub. Primero la lista privada y despues la web; si lo segundo falla, la persona sale como pendiente y se puede reintentar.
 async function change(message, edit) {
-  const priv = await read(LISTA), d = priv.json; edit(d.gente); const pub = await read(ACCESO), entradas = {};
-  for (const [m, g] of Object.entries(d.gente)) { if (!g.id || !pub.json.entradas[g.id]) { const [id, e] = await entry(m, g.codigo, d); g.id = id; entradas[id] = e; } else entradas[g.id] = pub.json.entradas[g.id]; }
+  const priv = await read(LISTA), d = priv.json; edit(d.gente); const pub = await read(ACCESO), entradas = await build(d, pub.json.entradas), fuera = [...new Set([...(pub.json.fuera || []), ...Object.keys(pub.json.entradas).filter(i => !entradas[i])])];
   await write(LISTA, d, priv.sha, message); data = { d, live: new Set(Object.keys(pub.json.entradas)) };
-  await write(ACCESO, { ...pub.json, entradas: Object.fromEntries(Object.entries(entradas).sort()) }, pub.sha, 'Actualiza accesos'); data.live = new Set(Object.keys(entradas));
+  await write(ACCESO, { ...pub.json, fuera, entradas: Object.fromEntries(Object.entries(entradas).sort()) }, pub.sha, 'Actualiza accesos'); data.live = new Set(Object.keys(entradas));
 }
 async function run(message, edit, done) {
-  if (busy) return false; busy = true; paint(); say('Guardando'); let ok = false; try { await change(message, edit); say(done); ok = true; } catch (e) { say(why(e)); } busy = false; paint(); return ok;
+  if (busy) return false; busy = true; paint(); say('Guardando'); let ok = false; try { await (sesion ? changeMail(edit) : change(message, edit)); say(done); ok = true; } catch (e) { say(why(e)); } busy = false; paint(); return ok;
 }
 const say = t => $('#msg').textContent = t;
 const text = g => `Te invito a probar Quimera, mi plugin de guitarra.\n\n${WEB}#${g.codigo}\n\nEntra con este correo. Si te pide el código: ${g.codigo}`;
@@ -51,11 +58,29 @@ $('#add').onsubmit = async e => {
   const n = new Date(), day = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
   if (await run('Añade invitaciones', p => { for (const m of fresh) p[m] ??= { codigo: newCode(), fecha: day }; }, 'Listo. Ahora mándale el mensaje con Copiar mensaje o Abrir correo.')) $('#mail').value = '';
 };
-async function enter(t) { token = t; const [p, a] = await Promise.all([read(LISTA), read(ACCESO)]); data = { d: p.json, live: new Set(Object.keys(a.json.entradas)) }; $('#login').hidden = true; $('#panel').hidden = $('#out').hidden = false; paint(); }
-const forget = () => { try { localStorage.removeItem('quimera-llave'); sessionStorage.removeItem('quimera-llave'); } catch {} };
+function open_() { $('#delay').textContent = sesion ? 'Las invitaciones nuevas funcionan al momento.' : 'Una invitación nueva tarda alrededor de un minuto en funcionar.'; $('#source').textContent = sesion ? '' : 'Lista de respaldo. Aquí no salen las personas invitadas entrando con tu correo.'; $('#login').hidden = true; $('#panel').hidden = $('#out').hidden = false; paint(); }
+async function enter(t) { token = t; const [p, a] = await Promise.all([read(LISTA), read(ACCESO)]); data = { d: p.json, live: new Set(Object.keys(a.json.entradas)) }; open_(); }
+const forget = () => { try { for (const s of [localStorage, sessionStorage]) for (const k of ['quimera-llave', 'quimera-sesion']) s.removeItem(k); } catch {} };
 $('#enter').onsubmit = async e => {
   e.preventDefault(); const t = $('#token').value.trim(), b = $('#enter .main'); if (!t) return $('#loginError').textContent = 'Pega tu llave.'; b.disabled = true; $('#loginError').textContent = '';
   try { await enter(t); $('#token').value = ''; try { ($('#keep').checked ? localStorage : sessionStorage).setItem('quimera-llave', t); } catch {} } catch (x) { token = ''; $('#loginError').textContent = why(x); } b.disabled = false;
 };
-$('#out').onclick = () => { forget(); location.reload(); };
-(async () => { let t = null; try { t = sessionStorage.getItem('quimera-llave') || localStorage.getItem('quimera-llave'); } catch {} if (t) try { return await enter(t); } catch (x) { token = ''; $('#loginError').textContent = why(x); if (x.code === 401) forget(); } $('#login').hidden = false; })();
+let reto = '';
+const mailError = t => $('#mailError').textContent = t;
+$('#ask').onsubmit = async e => {
+  e.preventDefault(); const m = $('#owner').value.trim(), b = $('#ask .main'); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) return mailError('Escribe tu correo.'); b.disabled = true; mailError('');
+  try { reto = (await goo('pedir', { correo: m })).reto; $('#sent').textContent = `Si ${m} es el correo del dueño, le acaba de llegar un código. Vale 10 minutos. Mira también en spam.`; $('#ask').hidden = true; $('#confirm').hidden = false; $('#pin').value = ''; $('#pin').focus(); } catch (x) { mailError(why(x)); } b.disabled = false;
+};
+$('#again').onclick = () => { mailError(''); $('#confirm').hidden = true; $('#ask').hidden = false; $('#owner').focus(); };
+$('#confirm').onsubmit = async e => {
+  e.preventDefault(); const c = $('#pin').value.replace(/\D/g, ''), keep = $('#keepMail').checked, b = $('#confirm .main'); if (c.length !== 8) return mailError('El código tiene 8 cifras.'); b.disabled = true; mailError('');
+  try { const r = await goo('entrar', { reto, codigo: c, recordar: keep }); sesion = r.sesion; mine(r.lista); try { (keep ? localStorage : sessionStorage).setItem('quimera-sesion', sesion); } catch {} open_(); } catch (x) { mailError(why(x)); } b.disabled = false;
+};
+$('#out').onclick = async () => { $('#out').disabled = true; if (sesion) try { await goo('salir'); } catch {} forget(); location.reload(); };
+(async () => {
+  const saved = k => { try { return sessionStorage.getItem(k) || localStorage.getItem(k) || ''; } catch { return ''; } }, t = saved('quimera-llave');
+  $('#byMail').hidden = !CORREO; $('#byKey').open = !CORREO;
+  if (CORREO && (sesion = saved('quimera-sesion'))) try { mine((await goo('leer')).lista); return open_(); } catch (x) { sesion = ''; if (x.code === 'sesion') forget(); else mailError(why(x)); }
+  if (t) try { return await enter(t); } catch (x) { token = ''; $('#byKey').open = true; $('#loginError').textContent = why(x); if (x.code === 401) forget(); }
+  $('#login').hidden = false;
+})();

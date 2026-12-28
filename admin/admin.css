@@ -10,3 +10,5 @@ header nav button{color:var(--dim);padding:8px 0}header nav button:hover{color:v
 .act{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border:1px solid var(--edge);border-radius:8px;font-size:16px;transition:background-color .15s var(--ease),color .15s var(--ease)}
 .act:hover{background:var(--raised)}.act.sure{background:var(--white);color:var(--ink)}.act:disabled{color:var(--mark);cursor:default;background:none}
 @media (max-width:760px){header nav button{font-size:16px}main{padding-top:40px}#add,.person{grid-template-columns:1fr}#add .main{width:100%}.acts{justify-content:flex-start;margin-top:8px}}
+details{margin-top:64px;border-top:1px solid var(--edge);padding-top:24px}summary{cursor:pointer;width:max-content;max-width:100%;padding:8px 0;color:var(--dim)}summary:hover{color:var(--white)}#byMail[hidden]+details{margin-top:40px}details h2{margin-top:48px}
+#pin{font-variant-numeric:tabular-nums;font-size:24px;letter-spacing:.08em}#sent{max-width:48ch}#mailError{margin-top:16px}

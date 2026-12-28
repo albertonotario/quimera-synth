@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com https://script.google.com https://script.googleusercontent.com; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#141518">
@@ -19,7 +19,23 @@
 <main>
   <h1>Invitaciones</h1>
   <section id="login" hidden>
-    <p class="lead">Entra con una llave de tu GitHub. Solo la usa este navegador para hablar con GitHub.</p>
+    <div id="byMail" hidden>
+      <form id="ask" novalidate>
+        <label><span>Tu correo</span><input id="owner" type="email" autocomplete="email" spellcheck="false"></label>
+        <label class="check"><input id="keepMail" type="checkbox"><span>Recordar en este navegador 30 días</span></label>
+        <button class="main" type="submit">Enviarme un código</button>
+      </form>
+      <form id="confirm" novalidate hidden>
+        <p id="sent"></p>
+        <label><span>Código</span><input id="pin" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" maxlength="12"></label>
+        <button class="main" type="submit">Entrar</button>
+        <button class="act" type="button" id="again">Pedir otro código</button>
+      </form>
+      <p class="error" id="mailError" role="alert"></p>
+    </div>
+    <details id="byKey">
+    <summary>Entrar con una llave de GitHub</summary>
+    <p class="note">Es la entrada de respaldo y tiene su propia lista. Solo la usa este navegador para hablar con GitHub.</p>
     <form id="enter" novalidate>
       <label><span>Llave de GitHub</span><input id="token" type="password" autocomplete="current-password" spellcheck="false" placeholder="github_pat_"></label>
       <label class="check"><input id="keep" type="checkbox"><span>Recordar en este navegador</span></label>
@@ -33,19 +49,22 @@
       <li><span>En Permissions deja solo Contents, en Read and write</span></li>
       <li><span>Pulsa Generate token, copia la llave y pégala aquí arriba. GitHub solo la enseña una vez</span></li>
     </ol>
+    </details>
   </section>
   <section id="panel" hidden>
     <form id="add" novalidate>
       <label><span>Correo, o varios separados por comas</span><input id="mail" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <button class="main" type="submit" id="addBtn">Invitar</button>
     </form>
+    <p class="note" id="source"></p>
     <p class="error" id="msg" role="status"></p>
     <h2 id="count"></h2>
     <div id="people"></div>
-    <p class="note">Una invitación nueva tarda alrededor de un minuto en funcionar. La web no sabe quién ha descargado el plugin. Quitar a alguien le cierra la entrada, pero no borra lo que ya tenga.</p>
+    <p class="note"><span id="delay"></span> La web no sabe quién ha descargado el plugin. Quitar a alguien le cierra la entrada, pero no borra lo que ya tenga.</p>
   </section>
 </main>
 </div>
+<script src="../correo.js"></script>
 <script src="admin.js"></script>
 </body>
 </html>
