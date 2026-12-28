@@ -37,17 +37,25 @@ async function change(message, edit) {
 async function run(message, edit, done) {
   if (busy) return false; busy = true; paint(); say('Guardando'); let ok = false; try { await (sesion ? changeMail(edit) : change(message, edit)); say(done); ok = true; } catch (e) { say(why(e)); } busy = false; paint(); return ok;
 }
+// El script manda la invitacion. La persona ya esta en la lista, asi que si el correo falla se puede reenviar
+async function mail(list) {
+  if (busy) return; busy = true; paint(); say('Enviando');
+  try { const r = await goo('invitar', { correos: list }); mine(r.lista); const f = r.fallidos; say(f.length ? `No se ha podido enviar a ${f.join(', ')}. ${r.sinCupo ? 'Google no deja mandar más correos hoy. Prueba mañana o usa Copiar mensaje.' : 'Revisa la dirección o usa Copiar mensaje.'}` : list.length === 1 ? `Invitación enviada a ${list[0]}.` : `${list.length} invitaciones enviadas.`); }
+  catch (x) { say('Está en la lista, pero el correo no ha salido. ' + (x.code === 'orden' ? 'Falta actualizar el script de Google.' : why(x))); }
+  busy = false; paint();
+}
 const say = t => $('#msg').textContent = t;
 const text = g => `Te invito a probar Quimera, mi plugin de guitarra.\n\n${WEB}#${g.codigo}\n\nEntra con este correo. Si te pide el código: ${g.codigo}`;
 function paint() {
   if (!data) return; const all = Object.entries(data.d.gente).sort((a, b) => (b[1].fecha || '').localeCompare(a[1].fecha || '') || a[0].localeCompare(b[0])); $('#addBtn').disabled = busy; $('#count').textContent = all.length === 1 ? '1 invitado' : `${all.length} invitados`;
   $('#people').replaceChildren(...all.map(([m, g]) => {
     const row = el('div', { className: 'person' }), info = el('div'), acts = el('div', { className: 'acts' }), live = data.live.has(g.id), day = g.fecha ? new Date(g.fecha + 'T12:00').toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-    info.append(el('b', { textContent: m }), el('small', { textContent: [g.codigo, day, live ? '' : 'pendiente de publicar'].filter(Boolean).join(', ') }));
+    info.append(el('b', { textContent: m }), el('small', { textContent: [g.codigo, day, live ? '' : 'pendiente de publicar', g.enviado ? 'enviada el ' + new Date(g.enviado).toLocaleString('es', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).join(', ') }));
     const act = (label, fn) => { const b = el('button', { type: 'button', className: 'act', textContent: label, disabled: busy }); b.setAttribute('aria-label', `${label}, ${m}`); b.onclick = () => fn(b); return b; };
     if (!live) acts.append(act('Publicar', () => run('Publica accesos', () => {}, 'Publicado.')));
+    if (sesion) acts.append(act(g.enviado ? 'Reenviar' : 'Enviar invitación', () => mail([m])));
     acts.append(act('Copiar mensaje', async b => { try { await navigator.clipboard.writeText(text(g)); b.textContent = 'Copiado'; } catch { say(text(g)); } setTimeout(() => b.textContent = 'Copiar mensaje', 1500); }));
-    acts.append(act('Abrir correo', () => { location.href = `mailto:${encodeURIComponent(m)}?subject=${encodeURIComponent('Prueba Quimera')}&body=${encodeURIComponent(text(g).replace(/\n/g, '\r\n'))}`; }));
+    if (!sesion) acts.append(act('Abrir correo', () => { location.href = `mailto:${encodeURIComponent(m)}?subject=${encodeURIComponent('Prueba Quimera')}&body=${encodeURIComponent(text(g).replace(/\n/g, '\r\n'))}`; }));
     acts.append(act('Quitar', b => { if (b.classList.contains('sure')) return run('Quita una invitación', p => { delete p[m]; }, `${m} ya no puede entrar.`); b.classList.add('sure'); b.textContent = '¿Seguro?'; setTimeout(() => { b.classList.remove('sure'); b.textContent = 'Quitar'; }, 4000); }));
     row.append(info, acts); return row;
   }));
@@ -56,9 +64,9 @@ $('#add').onsubmit = async e => {
   e.preventDefault(); const list = [...new Set($('#mail').value.toLowerCase().split(/[\s,;]+/).filter(Boolean))], bad = list.find(m => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m));
   if (!list.length) return say('Escribe un correo.'); if (bad) return say(`Este correo no parece correcto: ${bad}`); const dup = list.filter(m => Object.hasOwn(data.d.gente, m)), fresh = list.filter(m => !dup.includes(m)); if (!fresh.length) return say(list.length === 1 ? 'Ya estaba en la lista.' : 'Ya estaban todos en la lista.');
   const n = new Date(), day = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
-  if (await run('Añade invitaciones', p => { for (const m of fresh) p[m] ??= { codigo: newCode(), fecha: day }; }, 'Listo. Ahora mándale el mensaje con Copiar mensaje o Abrir correo.')) $('#mail').value = '';
+  if (await run('Añade invitaciones', p => { for (const m of fresh) p[m] ??= { codigo: newCode(), fecha: day }; }, sesion ? 'Añadido.' : 'Listo. Ahora mándale el mensaje con Copiar mensaje o Abrir correo.')) { $('#mail').value = ''; if (sesion) await mail(fresh); }
 };
-function open_() { $('#delay').textContent = sesion ? 'Las invitaciones nuevas funcionan al momento.' : 'Una invitación nueva tarda alrededor de un minuto en funcionar.'; $('#source').textContent = sesion ? '' : 'Lista de respaldo. Aquí no salen las personas invitadas entrando con tu correo.'; $('#login').hidden = true; $('#panel').hidden = $('#out').hidden = false; paint(); }
+function open_() { $('#delay').textContent = sesion ? 'Al invitar a alguien le llega un correo desde tu cuenta, y su invitación funciona al momento.' : 'Una invitación nueva tarda alrededor de un minuto en funcionar.'; $('#source').textContent = sesion ? '' : 'Lista de respaldo. Aquí no salen las personas invitadas entrando con tu correo.'; $('#login').hidden = true; $('#panel').hidden = $('#out').hidden = false; paint(); }
 async function enter(t) { token = t; const [p, a] = await Promise.all([read(LISTA), read(ACCESO)]); data = { d: p.json, live: new Set(Object.keys(a.json.entradas)) }; open_(); }
 const forget = () => { try { for (const s of [localStorage, sessionStorage]) for (const k of ['quimera-llave', 'quimera-sesion']) s.removeItem(k); } catch {} };
 $('#enter').onsubmit = async e => {
