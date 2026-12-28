@@ -62,9 +62,9 @@ function paint() {
 }
 $('#add').onsubmit = async e => {
   e.preventDefault(); const list = [...new Set($('#mail').value.toLowerCase().split(/[\s,;]+/).filter(Boolean))], bad = list.find(m => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m));
-  if (!list.length) return say('Escribe un correo.'); if (bad) return say(`Este correo no parece correcto: ${bad}`); const dup = list.filter(m => Object.hasOwn(data.d.gente, m)), fresh = list.filter(m => !dup.includes(m)); if (!fresh.length) return say(list.length === 1 ? 'Ya estaba en la lista.' : 'Ya estaban todos en la lista.');
+  if (!list.length) return say('Escribe un correo.'); if (bad) return say(`Este correo no parece correcto: ${bad}`); const dup = list.filter(m => Object.hasOwn(data.d.gente, m)), fresh = list.filter(m => !dup.includes(m)); if (!fresh.length && sesion) { $('#mail').value = ''; return mail(list); } if (!fresh.length) return say(list.length === 1 ? 'Ya estaba en la lista.' : 'Ya estaban todos en la lista.');
   const n = new Date(), day = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
-  if (await run('Añade invitaciones', p => { for (const m of fresh) p[m] ??= { codigo: newCode(), fecha: day }; }, sesion ? 'Añadido.' : 'Listo. Ahora mándale el mensaje con Copiar mensaje o Abrir correo.')) { $('#mail').value = ''; if (sesion) await mail(fresh); }
+  if (await run('Añade invitaciones', p => { for (const m of fresh) p[m] ??= { codigo: newCode(), fecha: day }; }, sesion ? 'Añadido.' : 'Listo. Ahora mándale el mensaje con Copiar mensaje o Abrir correo.')) { $('#mail').value = ''; if (sesion) await mail(list); }
 };
 function open_() { $('#delay').textContent = sesion ? 'Al invitar a alguien le llega un correo desde tu cuenta, y su invitación funciona al momento.' : 'Una invitación nueva tarda alrededor de un minuto en funcionar.'; $('#source').textContent = sesion ? '' : 'Lista de respaldo. Aquí no salen las personas invitadas entrando con tu correo.'; $('#login').hidden = true; $('#panel').hidden = $('#out').hidden = false; paint(); }
 async function enter(t) { token = t; const [p, a] = await Promise.all([read(LISTA), read(ACCESO)]); data = { d: p.json, live: new Set(Object.keys(a.json.entradas)) }; open_(); }
