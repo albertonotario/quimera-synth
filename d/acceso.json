@@ -4,23 +4,24 @@
  "archivos": [
   {
    "os": "win",
-   "nombre": "Quimera-Setup-1.0.0.exe",
-   "bytes": 19949164,
-   "ruta": "d/95155946415ae8dc.bin",
-   "iv": "MPh1ZUlB5jjSW++g"
+   "nombre": "Quimera-1.0.0-Windows.zip",
+   "bytes": 20217349,
+   "ruta": "d/8d00f2a25e69cbd3.bin",
+   "iv": "+A/s11lcL0t9DHgD"
   },
   {
    "os": "mac",
-   "nombre": "Quimera-1.0.0-Mac.pkg",
-   "bytes": 64065396,
-   "ruta": "d/9e4dc600a5ccac6a.bin",
-   "iv": "TKBJL2RdU8ihtoKt"
+   "nombre": "Quimera-1.0.0-Mac.zip",
+   "bytes": 64339159,
+   "ruta": "d/7df8a3137ae736dd.bin",
+   "iv": "F1Ml72pC1NoD7PxX"
   }
  ],
+ "fuera": [],
  "entradas": {
   "4223e44d221a810c9d6afbaeed3c2a76": {
-   "iv": "NHoH7gKgRWA4MOJ2",
-   "dato": "TjrLZXpaQ1SjyT+51YDsSJN1PjhSj3TIc+mg0yBq/enK0rRcEGIRlReynAmdc4tR"
+   "iv": "zkaWjmyszdaiRO3B",
+   "dato": "jTOi0lJR8ZUs8NdflcV76gk4DgLsQ0p9je04ghkUu41bo9BSWq58wE7Ok/G8KFL4"
   }
  }
 }

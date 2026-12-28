@@ -22,6 +22,7 @@
   <nav>
     <a href="#inside" data-t="navInside"></a>
     <a href="#download" data-t="navDownload"></a>
+    <a href="#install" data-t="navInstall"></a>
     <div class="lang" role="group" aria-label="Idioma / Language"><button type="button" data-lang="es" lang="es" aria-label="Español">ES</button><button type="button" data-lang="en" lang="en" aria-label="English">EN</button></div>
   </nav>
 </header>
@@ -60,21 +61,24 @@
   <section id="download">
     <h2 data-t="dlTitle"></h2>
     <div class="cols">
+      <p data-t="dlText"></p>
       <div>
-        <p data-t="dlText"></p>
         <form id="form" novalidate>
           <label><span data-t="email"></span><input id="email" type="email" autocomplete="email" spellcheck="false" required></label>
           <label><span data-t="code"></span><input id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="QMR-XXXX-XXXX-XXXX-XXXX" required></label>
           <button class="main" type="submit" id="enter"><span></span></button>
           <p class="error" id="error" role="alert"></p>
         </form>
-        <div id="files" hidden><p class="ok" data-t="unlocked" tabindex="-1"></p><div id="list"></div></div>
+        <div id="files" hidden><p class="ok" data-t="unlocked" tabindex="-1"></p><div id="list"></div><p class="note"><span data-t="how"></span> <a class="link" href="#install" data-t="howLink"></a></p></div>
       </div>
-      <div class="steps">
-        <div class="os" role="group"><button type="button" data-os="win">Windows</button><button type="button" data-os="mac">Mac</button></div>
-        <ol id="steps"></ol>
-        <p class="note" id="needs"></p>
-      </div>
+    </div>
+  </section>
+  <section id="install">
+    <h2 id="guideTitle"></h2>
+    <div class="bar"><div class="os" role="group" aria-labelledby="guideTitle"><button type="button" data-os="win">Windows</button><button type="button" data-os="mac">Mac</button></div><a class="link" id="pdf" target="_blank" rel="noopener"></a></div>
+    <div class="cols">
+      <div class="steps"><ol id="steps"></ol><p class="note" id="needs"></p></div>
+      <div class="help"><h3 id="helpTitle"></h3><dl id="help"></dl></div>
     </div>
   </section>
 </main>

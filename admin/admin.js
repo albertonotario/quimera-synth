@@ -46,11 +46,25 @@ async function mail(list) {
 }
 const say = t => $('#msg').textContent = t;
 const text = g => `Te invito a probar Quimera, mi plugin de guitarra.\n\n${WEB}#${g.codigo}\n\nEntra con este correo. Si te pide el código: ${g.codigo}`;
+const when = t => new Date(t).toLocaleString('es', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }), OS = { win: 'Windows', mac: 'Mac' };
+const downs = h => Object.entries(h?.descargas || {}).map(([o, v]) => `${OS[o]}, ${v.veces === 1 ? '1 vez' : v.veces + ' veces'}, la última el ${when(v.ultima)}`).join('. ');
+function book() {   // todos los correos que han tenido invitacion, tambien los que ya no la tienen
+  const H = data.d.historial; $('#book').hidden = !sesion; if (!sesion) return; $('#copyAll').hidden = $('#csv').hidden = !H; if (!H) { $('#gone').replaceChildren(); return $('#bookText').textContent = 'Actualiza el script de Google para guardar los correos y ver las descargas.'; }
+  const all = Object.entries(H), got = all.filter(([, h]) => Object.keys(h.descargas).length).length; $('#bookText').textContent = `${all.length === 1 ? '1 correo' : all.length + ' correos'}, ${got} con el plugin descargado. Aquí se quedan aunque quites la invitación.`;
+  $('#gone').replaceChildren(...all.filter(([, h]) => h.quitado).map(([m, h]) => {
+    const row = el('div', { className: 'person' }), info = el('div'), acts = el('div', { className: 'acts' }), b = el('button', { type: 'button', className: 'act', textContent: 'Borrar del todo', disabled: busy }); b.setAttribute('aria-label', `Borrar del todo, ${m}`);
+    b.onclick = async () => { if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = '¿Seguro?'; return setTimeout(() => { b.classList.remove('sure'); b.textContent = 'Borrar del todo'; }, 4000); } if (busy) return; busy = true; paint(); try { mine((await goo('olvidar', { correo: m })).lista); say(`${m} borrado.`); } catch (e) { say(why(e)); } busy = false; paint(); };
+    info.append(el('b', { textContent: m }), el('small', { textContent: 'sin invitación desde el ' + when(h.quitado) }), el('small', { className: downs(h) ? 'got' : '', textContent: downs(h) || 'Sin descargar' })); acts.append(b); row.append(info, acts); return row;
+  }));
+}
+$('#copyAll').onclick = async e => { const t = Object.keys(data.d.historial).join(', '), b = e.currentTarget; try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado'; } catch { say(t); } setTimeout(() => b.textContent = 'Copiar todos', 1500); };
+const table = () => [['correo', 'invitado', 'activo', 'windows', 'mac', 'ultima_descarga'], ...Object.entries(data.d.historial).map(([m, h]) => { const v = Object.values(h.descargas), u = Math.max(0, ...v.map(x => x.ultima)); return [m, h.fecha || '', h.quitado ? 'no' : 'si', h.descargas.win?.veces || 0, h.descargas.mac?.veces || 0, u ? new Date(u).toISOString() : '']; })].map(r => r.map(c => `"${String(c).replace(/^[=+@-]/, "'$&").replace(/"/g, '""')}"`).join(',')).join('\r\n');
+$('#csv').onclick = () => { const u = URL.createObjectURL(new Blob(['\ufeff' + table()], { type: 'text/csv' })), a = el('a', { href: u, download: 'quimera-correos.csv' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4); };
 function paint() {
-  if (!data) return; const all = Object.entries(data.d.gente).sort((a, b) => (b[1].fecha || '').localeCompare(a[1].fecha || '') || a[0].localeCompare(b[0])); $('#addBtn').disabled = busy; $('#count').textContent = all.length === 1 ? '1 invitado' : `${all.length} invitados`;
+  if (!data) return; book(); const all = Object.entries(data.d.gente).sort((a, b) => (b[1].fecha || '').localeCompare(a[1].fecha || '') || a[0].localeCompare(b[0])); $('#addBtn').disabled = busy; $('#count').textContent = all.length === 1 ? '1 invitado' : `${all.length} invitados`;
   $('#people').replaceChildren(...all.map(([m, g]) => {
     const row = el('div', { className: 'person' }), info = el('div'), acts = el('div', { className: 'acts' }), live = data.live.has(g.id), day = g.fecha ? new Date(g.fecha + 'T12:00').toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-    info.append(el('b', { textContent: m }), el('small', { textContent: [g.codigo, day, live ? '' : 'pendiente de publicar', g.enviado ? 'enviada el ' + new Date(g.enviado).toLocaleString('es', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).join(', ') }));
+    info.append(el('b', { textContent: m }), el('small', { textContent: [g.codigo, day, live ? '' : 'pendiente de publicar', g.enviado ? 'enviada el ' + new Date(g.enviado).toLocaleString('es', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).join(', ') })); const H = sesion && data.d.historial; if (H) { const t = downs(H[m]); info.append(el('small', { className: t ? 'got' : '', textContent: t ? 'Descargado: ' + t : 'Sin descargar' })); }
     const act = (label, fn) => { const b = el('button', { type: 'button', className: 'act', textContent: label, disabled: busy }); b.setAttribute('aria-label', `${label}, ${m}`); b.onclick = () => fn(b); return b; };
     if (!live) acts.append(act('Publicar', () => run('Publica accesos', () => {}, 'Publicado.')));
     if (sesion) acts.append(act(g.enviado ? 'Reenviar' : 'Enviar invitación', () => mail([m])));

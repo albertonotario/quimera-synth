@@ -12,3 +12,4 @@ header nav button{color:var(--dim);padding:8px 0}header nav button:hover{color:v
 @media (max-width:760px){header nav button{font-size:16px}main{padding-top:40px}#add,.person{grid-template-columns:1fr}#add .main{width:100%}.acts{justify-content:flex-start;margin-top:8px}}
 details{margin-top:64px;border-top:1px solid var(--edge);padding-top:24px}summary{cursor:pointer;width:max-content;max-width:100%;padding:8px 0;color:var(--dim)}summary:hover{color:var(--white)}#byMail[hidden]+details{margin-top:40px}details h2{margin-top:48px}
 #pin{font-variant-numeric:tabular-nums;font-size:24px;letter-spacing:.08em}#sent{max-width:48ch}#mailError{margin-top:16px}
+.acts.left{justify-content:flex-start;margin-top:24px}#gone{margin-top:16px}.person small.got{color:var(--blue)}

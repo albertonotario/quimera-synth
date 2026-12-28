@@ -57,12 +57,18 @@ knob.onkeydown = e => { const d = { ArrowUp: 2, ArrowRight: 2, ArrowDown: -2, Ar
 // ---------------------------------------------------------------- pantallas
 function show(t) { tab = t; $$('[data-tab]').forEach(b => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }); $('#view').setAttribute('aria-labelledby', 't-' + t); $('#viewText').textContent = TXT[lang].tab[t]; const i = $('#viewImg'); i.src = `img/${t}.jpg`; i.alt = TXT[lang].alt[t]; }
 $$('[data-tab]').forEach((b, i, all) => { b.onclick = () => show(b.dataset.tab); b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = all[(i + d + 3) % 3]; show(n.dataset.tab); n.focus(); } }; });
-function guide(o) { os = o; $$('[data-os]').forEach(b => b.setAttribute('aria-pressed', b.dataset.os === o)); $('#steps').replaceChildren(...TXT[lang].steps[o].map(t => Object.assign(document.createElement('li'), { textContent: t }))); $('#needs').textContent = TXT[lang].needs[o]; }
+const el = (t, x) => Object.assign(document.createElement(t), { textContent: x });
+function guide(o) {
+  os = o; const G = TXT[lang].guide, g = G[o]; $$('[data-os]').forEach(b => b.setAttribute('aria-pressed', b.dataset.os === o)); $('#guideTitle').textContent = G.title; $('#helpTitle').textContent = G.help;
+  $('#steps').replaceChildren(...g.steps.map(t => { const li = el('li', ''); li.append(el('span', t)); return li; })); $('#needs').textContent = g.needs; $('#help').replaceChildren(...g.help.flatMap(([a, b]) => [el('dt', a), el('dd', b)]));
+  $('#pdf').textContent = `${G.pdf}, ${o === 'win' ? 'Windows' : 'Mac'}`; $('#pdf').href = `guia/Quimera-${o === 'win' ? 'Windows' : 'Mac'}.pdf`;
+}
 $$('[data-os]').forEach(b => b.onclick = () => guide(b.dataset.os));
 
 // ---------------------------------------------------------------- acceso. Los instaladores estan cifrados: la clave solo sale de correo + codigo, asi que no hay nada que saltarse
 const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), S = crypto.subtle;
 const open_ = async (key, iv, data) => S.decrypt({ name: 'AES-GCM', iv: un64(iv) }, await S.importKey('raw', key, 'AES-GCM', false, ['decrypt']), data);
+let who = null;   // para contarle al dueño quien ha descargado
 async function unlock(email, code) {
   const r = await fetch('d/acceso.json', { cache: 'no-store' }); if (!r.ok) throw 'net'; const a = await r.json();
   // Dos listas: la del correo del dueño (CORREO) y la de respaldo, publicada aqui. Quien sale de una queda fuera de las dos
@@ -74,7 +80,7 @@ async function unlock(email, code) {
 $('#form').onsubmit = async e => {
   e.preventDefault(); const T = TXT[lang], b = $('#enter'), err = $('#error'); err.textContent = ''; if (!$('#email').value.trim() || !$('#code').value.trim()) { err.textContent = T.empty; return; }
   b.disabled = true; b.firstChild.textContent = T.checking;
-  try { files = await unlock($('#email').value, $('#code').value); $('#form').hidden = true; $('#files').hidden = false; list(); $('.ok').focus(); } catch (x) { err.textContent = TXT[lang][x === 'wrong' ? 'wrong' : 'net']; }
+  try { files = await unlock($('#email').value, $('#code').value); who = { correo: $('#email').value, codigo: $('#code').value }; $('#form').hidden = true; $('#files').hidden = false; list(); $('.ok').focus(); } catch (x) { err.textContent = TXT[lang][x === 'wrong' ? 'wrong' : 'net']; }
   b.disabled = false; b.firstChild.textContent = TXT[lang].enter;
 };
 function list() {
@@ -86,7 +92,7 @@ async function get(f, b) {
   guide(f.os); $('#fileError')?.remove(); b.disabled = true;
   try {
     const r = await fetch(f.ruta); if (!r.ok) throw 0; const rd = r.body.getReader(), parts = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; b.textContent = `${Math.min(99, Math.floor(n / f.bytes * 100))} %`; }
-    const plain = await open_(f.key, f.iv, await new Blob(parts).arrayBuffer()), u = URL.createObjectURL(new Blob([plain], { type: 'application/octet-stream' })); const a = Object.assign(document.createElement('a'), { href: u, download: f.nombre }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4); b.textContent = TXT[lang].again;
+    const plain = await open_(f.key, f.iv, await new Blob(parts).arrayBuffer()), u = URL.createObjectURL(new Blob([plain], { type: 'application/octet-stream' })); const a = Object.assign(document.createElement('a'), { href: u, download: f.nombre }); document.body.append(a); a.click(); a.remove(); if (CORREO && who) fetch(CORREO, { method: 'POST', keepalive: true, body: JSON.stringify({ orden: 'descarga', os: f.os, ...who }) }).catch(() => {}); setTimeout(() => URL.revokeObjectURL(u), 6e4); b.textContent = TXT[lang].again;
   } catch { b.textContent = TXT[lang].get; $('#list').append(Object.assign(document.createElement('p'), { id: 'fileError', className: 'error', textContent: TXT[lang].net })); }
   b.disabled = false;
 }

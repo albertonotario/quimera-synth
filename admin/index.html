@@ -60,7 +60,13 @@
     <p class="error" id="msg" role="status"></p>
     <h2 id="count"></h2>
     <div id="people"></div>
-    <p class="note"><span id="delay"></span> La web no sabe quién ha descargado el plugin. Quitar a alguien le cierra la entrada, pero no borra lo que ya tenga.</p>
+    <div id="book" hidden>
+      <h2>Correos guardados</h2>
+      <p class="note" id="bookText"></p>
+      <div class="acts left"><button type="button" class="act" id="copyAll">Copiar todos</button><button type="button" class="act" id="csv">Descargar CSV</button></div>
+      <div id="gone"></div>
+    </div>
+    <p class="note"><span id="delay"></span> Quitar a alguien le cierra la entrada, pero no borra lo que ya tenga.</p>
   </section>
 </main>
 </div>
