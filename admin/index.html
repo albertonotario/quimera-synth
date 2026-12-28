@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#141518">
+<title>Quimera, invitaciones</title>
+<link rel="icon" href="../img/icono.png">
+<link rel="stylesheet" href="../estilo.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<aside aria-hidden="true"></aside>
+<div class="page">
+<header><a class="logo" href="../"><img src="../img/logo.png" width="853" height="159" alt="Quimera"></a><nav><button type="button" id="out" hidden>Salir</button></nav></header>
+<main>
+  <h1>Invitaciones</h1>
+  <section id="login" hidden>
+    <p class="lead">Entra con una llave de tu GitHub. Solo la usa este navegador para hablar con GitHub.</p>
+    <form id="enter" novalidate>
+      <label><span>Llave de GitHub</span><input id="token" type="password" autocomplete="current-password" spellcheck="false" placeholder="github_pat_"></label>
+      <label class="check"><input id="keep" type="checkbox"><span>Recordar en este navegador</span></label>
+      <button class="main" type="submit">Entrar</button>
+      <p class="error" id="loginError" role="alert"></p>
+    </form>
+    <h2>Crear la llave</h2>
+    <ol class="how">
+      <li><span>Abre <a target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=Quimera%20invitaciones&description=Panel%20de%20invitaciones%20de%20Quimera&target_name=albertonotario&expires_in=90&contents=write">la página de llaves de GitHub</a></span></li>
+      <li><span>En Repository access marca Only select repositories y elige <b>quimera-synth</b> y <b>quimera-invitados</b></span></li>
+      <li><span>En Permissions deja solo Contents, en Read and write</span></li>
+      <li><span>Pulsa Generate token, copia la llave y pégala aquí arriba. GitHub solo la enseña una vez</span></li>
+    </ol>
+  </section>
+  <section id="panel" hidden>
+    <form id="add" novalidate>
+      <label><span>Correo, o varios separados por comas</span><input id="mail" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <button class="main" type="submit" id="addBtn">Invitar</button>
+    </form>
+    <p class="error" id="msg" role="status"></p>
+    <h2 id="count"></h2>
+    <div id="people"></div>
+    <p class="note">Una invitación nueva tarda alrededor de un minuto en funcionar. La web no sabe quién ha descargado el plugin. Quitar a alguien le cierra la entrada, pero no borra lo que ya tenga.</p>
+  </section>
+</main>
+</div>
+<script src="admin.js"></script>
+</body>
+</html>

@@ -1,1 +1,26 @@
-{"sal":"Jxm3JrjdVmnbgAW6l55JGw==","vueltas":300000,"archivos":[{"os":"win","nombre":"Quimera-Setup-1.0.0.exe","bytes":19949164,"ruta":"d/95155946415ae8dc.bin","iv":"MPh1ZUlB5jjSW++g"},{"os":"mac","nombre":"Quimera-1.0.0-Mac.pkg","bytes":64065396,"ruta":"d/9e4dc600a5ccac6a.bin","iv":"TKBJL2RdU8ihtoKt"}],"entradas":{"4223e44d221a810c9d6afbaeed3c2a76":{"iv":"6m3WK22yf7jpE20s","dato":"1Inmf7zSE02IOuvF9rbHBdWtXC+ZpxLxnCMZwJcCS/Gdwak7uR+6l21qnL93JPLS"}}}
+{
+ "sal": "Jxm3JrjdVmnbgAW6l55JGw==",
+ "vueltas": 300000,
+ "archivos": [
+  {
+   "os": "win",
+   "nombre": "Quimera-Setup-1.0.0.exe",
+   "bytes": 19949164,
+   "ruta": "d/95155946415ae8dc.bin",
+   "iv": "MPh1ZUlB5jjSW++g"
+  },
+  {
+   "os": "mac",
+   "nombre": "Quimera-1.0.0-Mac.pkg",
+   "bytes": 64065396,
+   "ruta": "d/9e4dc600a5ccac6a.bin",
+   "iv": "TKBJL2RdU8ihtoKt"
+  }
+ ],
+ "entradas": {
+  "4223e44d221a810c9d6afbaeed3c2a76": {
+   "iv": "NHoH7gKgRWA4MOJ2",
+   "dato": "TjrLZXpaQ1SjyT+51YDsSJN1PjhSj3TIc+mg0yBq/enK0rRcEGIRlReynAmdc4tR"
+  }
+ }
+}
