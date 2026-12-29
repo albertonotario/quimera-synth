@@ -27,7 +27,7 @@
   </nav>
 </header>
   <section class="hero">
-    <div class="intro"><h1 data-t="title"></h1><p class="lead" data-t="lead"></p></div>
+    <div class="intro"><h1 data-t="title"></h1><p class="lead" data-t="lead"></p><a class="main" href="#lista" data-t="want"></a></div>
     <div id="tv" aria-hidden="true"><img src="img/tele.webp" width="700" height="742" alt=""><img id="reflejo" src="img/luz.webp" width="700" height="742" alt=""><canvas id="cristal"></canvas></div>
     <div class="deck ink">
       <div class="mix">
@@ -68,10 +68,18 @@
     </div>
   </section>
   <section id="download" class="ink">
-    <div class="cols">
-      <div class="say"><h2 data-t="dlTitle"></h2><p data-t="dlText"></p></div>
+    <div class="cols" id="lista">
+      <div class="say"><h2 id="dlTitle"></h2><p id="dlText"></p></div>
       <div class="slab">
-        <form id="form" novalidate>
+        <div class="os" id="modes" role="group" aria-labelledby="dlTitle"><button type="button" data-mode="join" data-t="modeJoin"></button><button type="button" data-mode="code" data-t="modeCode"></button></div>
+        <form id="join" novalidate>
+          <label><span data-t="email"></span><input id="joinMail" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="100" required></label>
+          <button class="main" type="submit" id="joinBtn"><span></span></button>
+          <p class="note" data-t="joinNote"></p>
+          <p class="error" id="joinError" role="alert"></p>
+        </form>
+        <div id="joined" tabindex="-1" hidden><h3 data-t="joinedTitle"></h3><p id="joinedText"></p></div>
+        <form id="form" novalidate hidden>
           <label><span data-t="email"></span><input id="email" type="email" autocomplete="email" spellcheck="false" required></label>
           <label><span data-t="code"></span><input id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="QMR-XXXX-XXXX-XXXX-XXXX" required></label>
           <button class="main" type="submit" id="enter"><span></span></button>

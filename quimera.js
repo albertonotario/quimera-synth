@@ -109,10 +109,23 @@ async function unlock(email, code) {
   const all = new Uint8Array(await open_(bits.slice(16), mine.iv, un64(mine.dato))), keys = {}; let last; for (let i = 0; i < all.length; i += 32) { last = all.slice(i, i + 32); keys[[...new Uint8Array(await S.digest('SHA-256', last)).slice(0, 4)].map(b => b.toString(16).padStart(2, '0')).join('')] = last; }
   return a.archivos.map(f => { const key = f.kid ? keys[f.kid] : last; if (!key) throw 'net'; return { ...f, key }; });
 }
+// La misma zona sirve para apuntarse a la lista y para entrar con un codigo
+let mode = 'join', joined = '';
+function setMode(m) {
+  mode = m; const T = TXT[lang], j = m === 'join'; $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); $('#dlTitle').textContent = j ? T.joinTitle : T.dlTitle; $('#dlText').textContent = j ? T.joinText : T.dlText; $('#joinedText').textContent = T.joinedText.replace('{m}', () => joined);
+  $('#join').hidden = !j || !!joined; $('#joined').hidden = !j || !joined; $('#form').hidden = j || !!files; $('#files').hidden = j || !files;
+}
+$$('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+$('#join').onsubmit = async e => {
+  e.preventDefault(); const m = $('#joinMail').value.trim(), b = $('#joinBtn'), out = k => $('#joinError').textContent = k && TXT[lang][k]; if (b.disabled) return; out(''); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) return out('badMail');
+  b.disabled = true; b.firstChild.textContent = TXT[lang].joining;
+  try { const r = await (await fetch(CORREO, { method: 'POST', body: JSON.stringify({ orden: 'apuntarse', correo: m, idioma: lang }), signal: AbortSignal.timeout(30000) })).json(); if (r.ok) { joined = m; setMode(mode); if (mode === 'join') $('#joined').focus(); } else out({ correo: 'badMail', lleno: 'full' }[r.error] || 'joinNet'); } catch { out('joinNet'); }
+  b.disabled = false; b.firstChild.textContent = TXT[lang].join;
+};
 $('#form').onsubmit = async e => {
   e.preventDefault(); const T = TXT[lang], b = $('#enter'), err = $('#error'); err.textContent = ''; if (!$('#email').value.trim() || !$('#code').value.trim()) { err.textContent = T.empty; return; }
   b.disabled = true; b.firstChild.textContent = T.checking;
-  try { files = await unlock($('#email').value, $('#code').value); who = { correo: $('#email').value, codigo: $('#code').value }; $('#form').hidden = true; $('#files').hidden = false; list(); $('.ok').focus(); } catch (x) { err.textContent = TXT[lang][x === 'wrong' ? 'wrong' : 'net']; }
+  try { files = await unlock($('#email').value, $('#code').value); who = { correo: $('#email').value, codigo: $('#code').value }; list(); setMode('code'); $('.ok').focus(); } catch (x) { err.textContent = TXT[lang][x === 'wrong' ? 'wrong' : 'net']; }
   b.disabled = false; b.firstChild.textContent = TXT[lang].enter;
 };
 function list() {
@@ -130,9 +143,9 @@ async function get(f, b) {
 }
 function speak(l) {
   lang = l; try { localStorage.lang = l; } catch {} document.documentElement.lang = l; $$('[data-t]').forEach(e => e.textContent = TXT[l][e.dataset.t]); $$('[data-l]').forEach(e => e.setAttribute('aria-label', TXT[l][e.dataset.l])); $$('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === l));
-  $('#enter').firstChild.textContent = TXT[l].enter; knob.setAttribute('aria-label', TXT[l].knob); setState(state); sw.setAttribute('aria-label', TXT[l].songSeek); songSet(songState); show(tab); guide(os); if (files) list();
+  $('#enter').firstChild.textContent = TXT[l].enter; $('#joinBtn').firstChild.textContent = TXT[l].join; setMode(mode); knob.setAttribute('aria-label', TXT[l].knob); setState(state); sw.setAttribute('aria-label', TXT[l].songSeek); songSet(songState); show(tab); guide(os); if (files) list();
 }
 $$('[data-lang]').forEach(b => b.onclick = () => speak(b.dataset.lang));
 speak(lang); guitar(0); setMix(70);
-function invited() { const c = decodeURIComponent(location.hash.slice(1)); if (!/^QMR-[A-Z0-9-]{19}$/i.test(c)) return; $('#code').value = c.toUpperCase(); history.replaceState(null, '', location.pathname); $('#download').scrollIntoView(); $('#email').focus({ preventScroll: true }); }
-invited(); addEventListener('hashchange', invited);
+function invited() { let c = ''; try { c = decodeURIComponent(location.hash.slice(1)); } catch {} if (c === 'lista' || c === 'download') return setMode(c === 'lista' ? 'join' : 'code'); if (!/^QMR-[A-Z0-9-]{19}$/i.test(c)) return; setMode('code'); $('#code').value = c.toUpperCase(); history.replaceState(null, '', location.pathname); $('#download').scrollIntoView(); $('#email').focus({ preventScroll: true }); }
+invited(); addEventListener('hashchange', invited); $$('a[href="#lista"],a[href="#download"]').forEach(a => a.addEventListener('click', () => setMode(a.hash === '#lista' ? 'join' : 'code')));

@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s), API = 'https://api.github.com/repos/albertonotario/', LISTA = 'quimera-invitados/contents/invitados.json', ACCESO = 'quimera-synth/contents/d/acceso.json';
 const WEB = 'https://albertonotario.github.io/quimera-synth/', S = crypto.subtle, enc = new TextEncoder(), el = (t, p = {}) => Object.assign(document.createElement(t), p);
 const b64 = u => { let s = ''; for (const x of new Uint8Array(u)) s += String.fromCharCode(x); return btoa(s); }, un64 = s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0));
-let token = '', sesion = '', data = null, busy = false;
+let token = '', sesion = '', data = null, espera = null, busy = false;
 
 class Fallo extends Error { constructor(code) { super('Fallo ' + code); this.code = code; } }
 async function gh(path, body) {
@@ -13,7 +13,7 @@ async function gh(path, body) {
 // Entrada principal: el script del dueño en Google. Texto plano a proposito, para que el navegador no pida permiso previo que Google no contesta
 async function goo(orden, q = {}) {
   let r; try { r = await (await fetch(CORREO, { method: 'POST', body: JSON.stringify({ orden, sesion, ...q }) })).json(); } catch { throw new Fallo('red'); }
-  if (r.error) throw new Fallo(r.error); return r;
+  if (r.error) throw new Fallo(r.error); if (r.lista) espera = r.espera || null; return r;
 }
 const read = async p => { const f = await gh(p); return { sha: f.sha, json: JSON.parse(new TextDecoder().decode(un64(f.content))) }; };
 const write = (p, json, sha, message) => gh(p, { message, sha, content: b64(enc.encode(JSON.stringify(json, null, 1))) });
@@ -67,8 +67,20 @@ function book() {   // todos los correos que han tenido invitacion, tambien los 
 $('#copyAll').onclick = async e => { const t = Object.keys(data.d.historial).join(', '), b = e.currentTarget; try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado'; } catch { say(t); } setTimeout(() => b.textContent = 'Copiar todos', 1500); };
 const table = () => [['correo', 'invitado', 'activo', 'windows', 'mac', 'ultima_descarga'], ...Object.entries(data.d.historial).map(([m, h]) => { const v = Object.values(h.descargas), u = Math.max(0, ...v.map(x => x.ultima)); return [m, h.fecha || '', h.quitado ? 'no' : 'si', h.descargas.win?.veces || 0, h.descargas.mac?.veces || 0, u ? new Date(u).toISOString() : '']; })].map(r => r.map(c => `"${String(c).replace(/^[=+@-]/, "'$&").replace(/"/g, '""')}"`).join(',')).join('\r\n');
 $('#csv').onclick = () => { const u = URL.createObjectURL(new Blob(['\ufeff' + table()], { type: 'text/csv' })), a = el('a', { href: u, download: 'quimera-correos.csv' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4); };
+// Quien se ha apuntado en la web. Invitar hace lo mismo que escribir el correo arriba
+function queue() {
+  $('#wait').hidden = !sesion; if (!sesion) return; const all = Object.entries(espera || {}).sort((a, b) => a[1].t - b[1].t), n = all.length; $('#waitCount').textContent = n ? `${n} en espera` : 'Lista de espera';
+  $('#waitText').textContent = !espera ? 'Actualiza el script de Google para que la gente pueda apuntarse.' : n ? 'Se han apuntado en la web. Al invitarlos les llega el correo con su código.' : 'Ahora no hay nadie esperando.'; $('#allIn').hidden = n < 2; $('#allIn').disabled = busy;
+  $('#waiting').replaceChildren(...all.map(([m, x]) => {
+    const row = el('div', { className: 'person' }), info = el('div'), acts = el('div', { className: 'acts' }), act = (t, fn) => { const b = el('button', { type: 'button', className: 'act', textContent: t, disabled: busy }); b.setAttribute('aria-label', `${t}, ${m}`); b.onclick = () => fn(b); return b; }, old = Object.hasOwn(data.d.gente, m);
+    info.append(el('b', { textContent: m }), el('small', { textContent: `apuntado el ${when(x.t)}${x.l === 'en' ? ', en inglés' : ''}${old ? ', ya tenía invitación' : ''}` }));
+    acts.append(act(old ? 'Reenviar' : 'Invitar', () => invite([m])), act('Descartar', b => sure(b, async () => { if (busy) return; busy = true; paint(); try { mine((await goo('descartar', { correo: m })).lista); say(`${m} fuera de la lista de espera.`); } catch (e) { say(why(e)); } busy = false; paint(); }))); row.append(info, acts); return row;
+  }));
+}
+function sure(b, fn) { if (b.classList.contains('sure')) return fn(); const t = b.textContent; b.classList.add('sure'); b.textContent = '¿Seguro?'; setTimeout(() => { b.classList.remove('sure'); b.textContent = t; }, 4000); }
+$('#allIn').onclick = e => sure(e.currentTarget, () => invite(Object.keys(espera)));
 function paint() {
-  if (!data) return; book(); const all = Object.entries(data.d.gente).sort((a, b) => (b[1].fecha || '').localeCompare(a[1].fecha || '') || a[0].localeCompare(b[0])); $('#addBtn').disabled = busy; $('#count').textContent = all.length === 1 ? '1 invitado' : `${all.length} invitados`;
+  if (!data) return; book(); queue(); const all = Object.entries(data.d.gente).sort((a, b) => (b[1].fecha || '').localeCompare(a[1].fecha || '') || a[0].localeCompare(b[0])); $('#addBtn').disabled = busy; $('#count').textContent = all.length === 1 ? '1 invitado' : `${all.length} invitados`;
   $('#people').replaceChildren(...all.map(([m, g]) => {
     const row = el('div', { className: 'person' }), info = el('div'), acts = el('div', { className: 'acts' }), live = data.live.has(g.id), day = g.fecha ? new Date(g.fecha + 'T12:00').toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     info.append(el('b', { textContent: m }), el('small', { textContent: [g.codigo, day, live ? '' : 'pendiente de publicar', g.enviado ? 'enviada el ' + new Date(g.enviado).toLocaleString('es', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).join(', ') })); const H = sesion && data.d.historial; if (H) { const t = downs(H[m]); info.append(el('small', { className: t ? 'got' : '', textContent: t ? 'Descargado: ' + t : 'Sin descargar' })); }
@@ -81,11 +93,14 @@ function paint() {
     row.append(info, acts); return row;
   }));
 }
+async function invite(list) {   // añade a quien falte y manda el correo a todos
+  const fresh = list.filter(m => !Object.hasOwn(data.d.gente, m)), n = new Date(), day = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+  if (fresh.length && !await run('Añade invitaciones', p => { for (const m of fresh) p[m] ??= { codigo: newCode(), fecha: day }; }, sesion ? 'Añadido.' : 'Listo. Ahora mándale el mensaje con Copiar mensaje o Abrir correo.')) return false; if (sesion) await mail(list); return true;
+}
 $('#add').onsubmit = async e => {
   e.preventDefault(); const list = [...new Set($('#mail').value.toLowerCase().split(/[\s,;]+/).filter(Boolean))], bad = list.find(m => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m));
   if (!list.length) return say('Escribe un correo.'); if (bad) return say(`Este correo no parece correcto: ${bad}`); const dup = list.filter(m => Object.hasOwn(data.d.gente, m)), fresh = list.filter(m => !dup.includes(m)); if (!fresh.length && sesion) { $('#mail').value = ''; return mail(list); } if (!fresh.length) return say(list.length === 1 ? 'Ya estaba en la lista.' : 'Ya estaban todos en la lista.');
-  const n = new Date(), day = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
-  if (await run('Añade invitaciones', p => { for (const m of fresh) p[m] ??= { codigo: newCode(), fecha: day }; }, sesion ? 'Añadido.' : 'Listo. Ahora mándale el mensaje con Copiar mensaje o Abrir correo.')) { $('#mail').value = ''; if (sesion) await mail(list); }
+  if (await invite(list)) $('#mail').value = '';
 };
 function open_() { $('#delay').textContent = sesion ? 'Al invitar a alguien le llega un correo desde tu cuenta, y su invitación funciona al momento.' : 'Una invitación nueva tarda alrededor de un minuto en funcionar.'; $('#source').textContent = sesion ? '' : 'Lista de respaldo. Aquí no salen las personas invitadas entrando con tu correo.'; $('#login').hidden = true; $('#panel').hidden = $('#out').hidden = false; paint(); }
 async function enter(t) { token = t; const [p, a] = await Promise.all([read(LISTA), read(ACCESO)]); data = { d: p.json, live: new Set(Object.keys(a.json.entradas)) }; open_(); }

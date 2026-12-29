@@ -75,7 +75,7 @@ input{width:100%;height:48px;background:var(--raised);border:0;border-bottom:1px
 input:focus{outline:0;border-color:var(--blue);box-shadow:inset 0 -2px var(--blue)}
 input::placeholder{color:var(--dim);opacity:1}
 .error{min-height:1.5em;color:var(--white)}.error:not(:empty){border-left:4px solid var(--blue);padding-left:12px}
-.ok{outline:0}
+.ok,#joined{outline:0}#modes{margin-bottom:32px}#joined p{margin-top:16px;max-width:44ch;overflow-wrap:anywhere}#join .note{margin-top:0}#joinError:empty{min-height:0;margin-top:-24px}.intro .main{margin-top:28px}
 .file{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:20px 0;border-bottom:1px solid var(--edge)}
 .file b{display:block;font-size:18px}.file small{font-size:15px;color:var(--dim);overflow-wrap:anywhere}
 .file .main{flex:none;min-width:136px;font-variant-numeric:tabular-nums}
