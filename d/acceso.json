@@ -4,24 +4,26 @@
  "archivos": [
   {
    "os": "win",
-   "nombre": "Quimera-1.0.0-Windows.zip",
-   "bytes": 20217349,
-   "ruta": "d/8d00f2a25e69cbd3.bin",
-   "iv": "+A/s11lcL0t9DHgD"
+   "nombre": "Quimera-1.1.0-Windows.zip",
+   "bytes": 20257893,
+   "ruta": "d/56d48e03f57b0573.bin",
+   "iv": "Pb9SmgeucYRZ7KR5",
+   "kid": "aa70335c"
   },
   {
    "os": "mac",
-   "nombre": "Quimera-1.0.0-Mac.zip",
-   "bytes": 64339159,
-   "ruta": "d/7df8a3137ae736dd.bin",
-   "iv": "F1Ml72pC1NoD7PxX"
+   "nombre": "Quimera-1.1.0-Mac.zip",
+   "bytes": 64693928,
+   "ruta": "d/95824ab260e2c10b.bin",
+   "iv": "gxkOcoaWz4xwHw/O",
+   "kid": "aa70335c"
   }
  ],
  "fuera": [],
  "entradas": {
   "4223e44d221a810c9d6afbaeed3c2a76": {
-   "iv": "zkaWjmyszdaiRO3B",
-   "dato": "jTOi0lJR8ZUs8NdflcV76gk4DgLsQ0p9je04ghkUu41bo9BSWq58wE7Ok/G8KFL4"
+   "iv": "JpMOIoqOnxaHkffE",
+   "dato": "0R935Aoe/ZxlNd1ywDhNB7vFusD0TynWkEasbPtMQoUfTAzJfyALOcmOfBWcfGW0LVUrHDuPA7tjtHay4zmfiw+JB3q23AFLpTeDYae0phQ="
   }
  }
 }
