@@ -25,27 +25,28 @@ function audio() {
 const ready = () => Promise.race([ac.resume().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
 async function play() {
   songStop(); const on = audio(), me = ++job; setState('load');
-  try { const [d, w] = await Promise.all([load(`${take + 1}-dry`), load(SOUNDS[cur][0]), on]); if (me !== job) return; t0 = ac.currentTime; dry = source(d, dryG, 0); wet = source(w, wetG, 0); setState('play'); draw(); }
+  try { const [d, w] = await Promise.all([load(`${take + 1}-dry`), load(SOUNDS[cur][0]), on]); if (me !== job) return; t0 = ac.currentTime; dry = source(d, dryG, 0); wet = source(w, wetG, 0); setState('play'); show_(); }
   catch { if (me === job) setState('stop'); }
 }
 async function pick(d) {
   cur = (cur + d + SOUNDS.length) % SOUNDS.length; names(); if (state === 'stop') return; if (!dry) return play();
   const me = ++job; try { const w = await load(SOUNDS[cur][0]); if (me !== job) return; wet.stop(); wet = source(w, wetG, ac.currentTime - t0); } catch {}
 }
-const names = () => { $('#name').textContent = SOUNDS[cur][1]; $('#count').textContent = `${cur + 1}/${SOUNDS.length}`; };
+const names = () => { $('#name').textContent = SOUNDS[cur][1]; $('#count').textContent = `${cur + 1}/${SOUNDS.length}`; if (!drawing) rest(); };
 function guitar(i) { const on = state !== 'stop'; stop(); take = i; SOUNDS = TAKES[i]; cur = 0; names(); $$('[data-take]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.take === i)); if (on) play(); }
 $$('[data-take]').forEach(b => b.onclick = () => { if (+b.dataset.take !== take) guitar(+b.dataset.take); });
 $('#play').onclick = () => state === 'stop' ? play() : stop(); $('#prev').onclick = () => pick(-1); $('#next').onclick = () => pick(1);
 
-const cv = $('#scope'), g = cv.getContext('2d'), wave = new Float32Array(2048);
-function draw() {
-  const r = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== Math.round(w * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
-  g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); g.fillStyle = '#34383d'; g.fillRect(0, h / 2, w, 1); g.strokeStyle = '#91c9e5'; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath();
-  if (state === 'play') { an.getFloatTimeDomainData(wave); let z = 0; for (let i = 1; i < 1000; i++) if (wave[i - 1] < 0 && wave[i] >= 0) { z = i; break; } const n = 1000; for (let i = 0; i < n; i += 2) { const y = h / 2 - Math.max(-1, Math.min(1, wave[z + i] * 1.6)) * h * .44; i ? g.lineTo(16 + i / n * (w - 32), y) : g.moveTo(16, y); } }
-  else { g.moveTo(16, h / 2); g.lineTo(w - 16, h / 2); }
-  g.stroke(); if (state === 'play') requestAnimationFrame(draw);
+// lo que suena sale por la tele. En silencio ensena un instante de la muestra elegida, repartido segun el mando
+const wave = new Float32Array(2048), view = new Float32Array(181); let drawing = 0;
+function rest() { const a = mix / 100 * Math.PI / 2, d = ONDAS[`${take + 1}-dry`], w = ONDAS[SOUNDS[cur][0]]; Escena.rest(d.map((v, i) => (v * Math.cos(a) + w[i] * Math.sin(a)) / 99), mix); }
+function draw(now) {
+  if (state !== 'play' && songState !== 'play') { drawing = 0; return rest(); }
+  if (now) { an.getFloatTimeDomainData(wave); let z = 0; for (let i = 1; i < 1100; i++) if (wave[i - 1] < 0 && wave[i] >= 0) { z = i; break; } for (let i = 0; i <= 180; i++) { const k = z + i * 5; view[i] = Math.tanh((wave[k] + wave[k + 1] + wave[k + 2] + wave[k + 3] + wave[k + 4]) / 5 * 3); } Escena.frame(view, now); }
+  drawing = requestAnimationFrame(draw);
 }
-new ResizeObserver(() => { if (state !== 'play') { cv.width = 0; draw(); } }).observe(cv);
+const show_ = () => { if (!drawing) draw(); };
+$('#tv').onclick = () => $('#play').click();
 
 // ---------------------------------------------------------------- una mezcla ya hecha: suena sola, sin pasar por el mando. PEAKS es su volumen a lo largo del tiempo
 const PEAKS = [98,38,51,76,51,64,28,21,25,41,66,56,61,54,87,44,46,52,49,50,39,23,77,50,56,94,61,62,64,29,29,29,32,26,44,89,89,58,69,67,73,69,66,60,33,82,49,57,69,52,65,35,39,36,55,79,50,75,55,98,46,57,52,71,16,14,24,37,44,35,87,49,43,55,51,70,52,82,38,67,78,70,62,40,54,44,25,29,48,31,92,32,66,71,54,62,20,17,18,41,59,48,68,57,88,45,57,35,41,50,57,56,85,75,63,85,77,80,60,45,29,35,46,37,74,72,89,67,55,67,56,69,58,56,64,79,46,55,68,46,46,28,33,34,62,69,48,97,54,96,50,54,31,72,17,15,20,58,65,39,90,72,81,82,65,61,74,99,64,67,83,67,57,66,80,73,70,68,71,59], SONG = 1292703 / 44100, sw = $('#songWave'), sg = sw.getContext('2d');
@@ -54,14 +55,14 @@ const songPos = () => song ? (ac.currentTime - songT) % SONG : songAt, clock = t
 function songDraw() {
   const r = devicePixelRatio || 1, w = sw.clientWidth, h = sw.clientHeight, p = songPos(); if (sw.width !== Math.round(w * r) || sw.height !== Math.round(h * r)) { sw.width = Math.round(w * r); sw.height = Math.round(h * r); }
   sg.setTransform(r, 0, 0, r, 0, 0); sg.clearRect(0, 0, w, h); const n = Math.max(1, Math.min(PEAKS.length, Math.floor(w / 4)));
-  for (let i = 0; i < n; i++) { const a = Math.floor(i * PEAKS.length / n), v = Math.max(...PEAKS.slice(a, Math.max(a + 1, Math.floor((i + 1) * PEAKS.length / n)))), b = Math.max(2, (v / 99) ** 1.6 * h); sg.fillStyle = (i + .5) / n < p / SONG ? '#91c9e5' : '#34383d'; sg.fillRect(i * w / n, (h - b) / 2, Math.max(1, w / n - 2.5), b); }
+  for (let i = 0; i < n; i++) { const a = Math.floor(i * PEAKS.length / n), v = Math.max(...PEAKS.slice(a, Math.max(a + 1, Math.floor((i + 1) * PEAKS.length / n)))), b = Math.max(2, (v / 99) ** 1.6 * h); sg.fillStyle = (i + .5) / n < p / SONG ? '#86c5e6' : '#454d55'; sg.fillRect(i * w / n, (h - b) / 2, Math.max(1, w / n - 2.5), b); }
   $('#songTime').textContent = `${clock(p)} / ${clock(SONG)}`; sw.setAttribute('aria-valuenow', Math.floor(p)); sw.setAttribute('aria-valuetext', clock(p)); if (song) requestAnimationFrame(songDraw);
 }
 function songSet(s) { songState = s; $('#songPlay').setAttribute('aria-label', `${TXT[lang][{ stop: 'play', play: 'stop', load: 'loading' }[s]]}: ${TXT[lang].songTitle}`); $('#songPlay path').setAttribute('d', s === 'play' ? 'M3 3h10v10H3z' : 'M4 2.5v11l9-5.5z'); }
 function songStop() { songJob++; if (song) { songAt = songPos(); song.stop(); song = null; } songSet('stop'); songDraw(); hush(); }
 async function songPlay() {
   stop(); const on = audio(), me = ++songJob; songSet('load');
-  try { const [b] = await Promise.all([load('mezcla'), on]); if (me !== songJob) return; song = ac.createBufferSource(); song.buffer = b; song.loop = true; song.loopStart = EDGE; song.loopEnd = EDGE + SONG; song.connect(ac.destination); song.start(0, EDGE + songAt); songT = ac.currentTime - songAt; songSet('play'); songDraw(); }
+  try { const [b] = await Promise.all([load('mezcla'), on]); if (me !== songJob) return; song = ac.createBufferSource(); song.buffer = b; song.loop = true; song.loopStart = EDGE; song.loopEnd = EDGE + SONG; song.connect(an); song.start(0, EDGE + songAt); songT = ac.currentTime - songAt; songSet('play'); songDraw(); show_(); }
   catch { if (me === songJob) songSet('stop'); }
 }
 function songSeek(t) { const on = songState === 'play'; if (on) songStop(); songAt = Math.max(0, Math.min(SONG - .05, t)); on ? songPlay() : songDraw(); }
@@ -70,22 +71,20 @@ sw.onclick = e => songSeek(e.offsetX / sw.clientWidth * SONG); sw.onkeydown = e 
 new ResizeObserver(() => { if (!song) songDraw(); }).observe(sw);
 
 // ---------------------------------------------------------------- el mando del plugin
-const knob = $('#knob'); {
-  let s = '<svg viewBox="-130 -130 260 260"><circle r="100" fill="#0c0d0f"/>'; const at = (a, r) => [Math.sin(a) * r, -Math.cos(a) * r].map(v => v.toFixed(2));
-  for (let i = 0; i < 44; i++) { const a = i / 44 * 2 * Math.PI, p = at(a, 78), q = at(a, 96); s += `<path d="M${p}L${q}" stroke="#4a4e52" stroke-width="2.6"/>`; }
-  for (let i = 0; i <= 10; i++) { const p = at((-140 + 28 * i) * Math.PI / 180, 114); s += `<circle class="led" cx="${p[0]}" cy="${p[1]}" r="4.2"/>`; }
-  knob.innerHTML = s + '<circle r="73" fill="#cfc9b4"/><circle r="66" fill="#e9e3d0"/><circle id="dot" cy="-48" r="9" fill="#101114"/></svg>';
+const knob = $('#knob'); {   // disco negro, arco de azul a blanco y aguja, como en el plugin
+  const at = a => [Math.sin(a * Math.PI / 180) * 84, -Math.cos(a * Math.PI / 180) * 84].map(v => v.toFixed(2)), arc = `M${at(-135)}A84 84 0 1 1 ${at(135)}`;
+  knob.innerHTML = `<svg viewBox="-100 -100 200 200"><defs><linearGradient id="arco" x1="0" x2="1"><stop stop-color="#86c5e6"/><stop offset=".75" stop-color="#f1f3f5"/></linearGradient><linearGradient id="disco" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#1b1f22"/><stop offset="1" stop-color="#0b0d0f"/></linearGradient></defs><circle r="99" fill="#0d0f10"/><circle r="78" fill="url(#disco)"/><path d="${arc}" stroke="#454d55" stroke-width="2.5"/><path id="arc" d="${arc}" stroke="url(#arco)" stroke-width="5" pathLength="100" stroke-dasharray="0 200"/><path id="dot" d="M0-36V-70" stroke="#f1f3f5" stroke-width="5"/></svg>`;
 }
 function setMix(v) {
-  mix = Math.round(Math.max(0, Math.min(100, v))); $('#dot').setAttribute('transform', `rotate(${-140 + 2.8 * mix})`); $$('.led').forEach((l, i) => l.setAttribute('fill', i * 10 <= mix ? '#91c9e5' : '#6c7276'));
-  $('#value').textContent = `${mix} %`; knob.setAttribute('aria-valuenow', mix); knob.setAttribute('aria-valuetext', `${mix} %`); gains();
+  mix = Math.round(Math.max(0, Math.min(100, v))); $('#dot').setAttribute('transform', `rotate(${-135 + 2.7 * mix})`); $('#arc').setAttribute('stroke-dasharray', `${mix} 200`);
+  $('#value').textContent = `${mix} %`; knob.setAttribute('aria-valuenow', mix); knob.setAttribute('aria-valuetext', `${mix} %`); gains(); drawing ? Escena.mix(mix) : rest();
 }
 let grab = null; knob.onpointerdown = e => { knob.setPointerCapture(e.pointerId); grab = [e.clientX, e.clientY, mix]; };
 knob.onpointermove = e => { if (grab) setMix(grab[2] + ((e.clientX - grab[0]) + (grab[1] - e.clientY)) / 2); }; knob.onpointerup = knob.onpointercancel = () => grab = null; knob.ondblclick = () => setMix(70);
 knob.onkeydown = e => { const d = { ArrowUp: 2, ArrowRight: 2, ArrowDown: -2, ArrowLeft: -2, PageUp: 10, PageDown: -10, Home: -100, End: 100 }[e.key]; if (d) { e.preventDefault(); setMix(mix + d); } };
 
 // ---------------------------------------------------------------- pantallas
-function show(t) { tab = t; $$('[data-tab]').forEach(b => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }); $('#view').setAttribute('aria-labelledby', 't-' + t); $('#viewText').textContent = TXT[lang].tab[t]; const i = $('#viewImg'); i.src = `img/${t}.jpg`; i.alt = TXT[lang].alt[t]; }
+function show(t) { tab = t; $$('[data-tab]').forEach(b => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }); $('#view').setAttribute('aria-labelledby', 't-' + t); $('#viewText').textContent = TXT[lang].tab[t]; const i = $('#viewImg'); i.src = `img/${t}.webp`; i.alt = TXT[lang].alt[t]; }
 $$('[data-tab]').forEach((b, i, all) => { b.onclick = () => show(b.dataset.tab); b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { const n = all[(i + d + 3) % 3]; show(n.dataset.tab); n.focus(); } }; });
 const el = (t, x) => Object.assign(document.createElement(t), { textContent: x });
 function guide(o) {
@@ -134,6 +133,6 @@ function speak(l) {
   $('#enter').firstChild.textContent = TXT[l].enter; knob.setAttribute('aria-label', TXT[l].knob); setState(state); sw.setAttribute('aria-label', TXT[l].songSeek); songSet(songState); show(tab); guide(os); if (files) list();
 }
 $$('[data-lang]').forEach(b => b.onclick = () => speak(b.dataset.lang));
-speak(lang); guitar(0); setMix(70); draw();
+speak(lang); guitar(0); setMix(70);
 function invited() { const c = decodeURIComponent(location.hash.slice(1)); if (!/^QMR-[A-Z0-9-]{19}$/i.test(c)) return; $('#code').value = c.toUpperCase(); history.replaceState(null, '', location.pathname); $('#download').scrollIntoView(); $('#email').focus({ preventScroll: true }); }
 invited(); addEventListener('hashchange', invited);

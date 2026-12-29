@@ -5,20 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#141518">
+<meta name="theme-color" content="#0d0f10">
 <title>Quimera</title>
 <meta name="description" content="Plugin que convierte tu guitarra en un sintetizador. Windows y Mac.">
 <meta property="og:title" content="Quimera">
 <meta property="og:description" content="Plugin que convierte tu guitarra en un sintetizador. Windows y Mac.">
 <link rel="icon" href="img/icono.png">
-<link rel="preload" href="letra/QuimeraDisplay-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="letra/QuimeraWide-Bold.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-<aside aria-hidden="true"></aside>
-<div class="page">
+<div class="stage" id="top">
+<canvas id="bloques" aria-hidden="true"></canvas><canvas id="luzLinea" aria-hidden="true"></canvas><svg id="linea" aria-hidden="true" preserveAspectRatio="none"><path id="trazo"/></svg>
 <header>
-  <a class="logo" href="#top"><img src="img/logo.png" width="853" height="159" alt="Quimera"></a>
+  <a class="logo" href="#top">Quimera</a>
   <nav>
     <a href="#inside" data-t="navInside"></a>
     <a href="#download" data-t="navDownload"></a>
@@ -26,36 +26,36 @@
     <div class="lang" role="group" aria-label="Idioma / Language"><button type="button" data-lang="es" lang="es" aria-label="Español">ES</button><button type="button" data-lang="en" lang="en" aria-label="English">EN</button></div>
   </nav>
 </header>
-<main id="top">
   <section class="hero">
-    <h1 data-t="title"></h1>
-    <p class="lead" data-t="lead"></p>
-    <div class="player">
-      <div class="deck">
-        <div class="preset">
-          <button type="button" id="prev" data-l="prev"><svg viewBox="0 0 16 16"><path d="M10.5 3 5.5 8l5 5"/></svg></button>
-          <button type="button" id="next" data-l="next"><svg viewBox="0 0 16 16"><path d="m5.5 3 5 5-5 5"/></svg></button>
-          <output id="name" aria-live="polite"></output><span id="count"></span>
-        </div>
-        <canvas id="scope" aria-hidden="true"></canvas>
-        <div class="controls"><button type="button" class="main" id="play"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="playIcon" d="M4 2.5v11l9-5.5z"/></svg><span></span></button><div class="os" role="group"><button type="button" data-take="0" data-t="take1"></button><button type="button" data-take="1" data-t="take2"></button></div></div>
-        <p class="note" data-t="demoNote"></p>
-      </div>
+    <div class="intro"><h1 data-t="title"></h1><p class="lead" data-t="lead"></p></div>
+    <div id="tv" aria-hidden="true"><img src="img/tele.webp" width="700" height="742" alt=""><img id="reflejo" src="img/luz.webp" width="700" height="742" alt=""><canvas id="cristal"></canvas></div>
+    <div class="deck ink">
       <div class="mix">
         <div id="knob" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100"></div>
-        <div class="ends"><span data-t="guitar"></span><b id="value"></b><span class="blue" data-t="synth"></span></div>
+        <div class="ends"><span data-t="guitar"></span><b id="value"></b><span data-t="synth"></span></div>
       </div>
+      <div class="sound">
+        <div class="os" role="group"><button type="button" data-take="0" data-t="take1"></button><button type="button" data-take="1" data-t="take2"></button></div>
+        <div class="preset">
+          <button type="button" id="prev" data-l="prev"><svg viewBox="0 0 16 16"><path d="M10.5 3 5.5 8l5 5"/></svg></button>
+          <output id="name" aria-live="polite"></output><span id="count"></span>
+          <button type="button" id="next" data-l="next"><svg viewBox="0 0 16 16"><path d="m5.5 3 5 5-5 5"/></svg></button>
+        </div>
+        <button type="button" class="main" id="play"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="playIcon" d="M4 2.5v11l9-5.5z"/></svg><span></span></button>
+      </div>
+      <p class="note" data-t="demoNote"></p>
     </div>
   </section>
   <section id="song">
-    <h2 data-t="songTitle"></h2>
-    <p data-t="songText"></p>
+    <div class="name"><h2 data-t="songTitle"></h2><p data-t="songText"></p></div>
     <div class="track">
       <button type="button" id="songPlay"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg></button>
       <canvas id="songWave" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="29"></canvas>
       <span id="songTime"></span>
     </div>
   </section>
+</div>
+<main>
   <section id="inside">
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="t-synth" aria-controls="view" data-tab="synth">Synth</button>
@@ -64,14 +64,13 @@
     </div>
     <div id="view" role="tabpanel" tabindex="0">
       <p id="viewText"></p>
-      <img id="viewImg" src="img/synth.jpg" width="1163" height="910" alt="">
+      <img id="viewImg" src="img/synth.webp" width="2000" height="1000" alt="">
     </div>
   </section>
-  <section id="download">
-    <h2 data-t="dlTitle"></h2>
+  <section id="download" class="ink">
     <div class="cols">
-      <p data-t="dlText"></p>
-      <div>
+      <div class="say"><h2 data-t="dlTitle"></h2><p data-t="dlText"></p></div>
+      <div class="slab">
         <form id="form" novalidate>
           <label><span data-t="email"></span><input id="email" type="email" autocomplete="email" spellcheck="false" required></label>
           <label><span data-t="code"></span><input id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="QMR-XXXX-XXXX-XXXX-XXXX" required></label>
@@ -82,19 +81,20 @@
       </div>
     </div>
   </section>
-  <section id="install">
+  <section id="install" class="ink">
     <h2 id="guideTitle"></h2>
     <div class="bar"><div class="os" role="group" aria-labelledby="guideTitle"><button type="button" data-os="win">Windows</button><button type="button" data-os="mac">Mac</button></div><a class="link" id="pdf" target="_blank" rel="noopener"></a></div>
     <div class="cols">
       <div class="steps"><ol id="steps"></ol><p class="note" id="needs"></p></div>
-      <div class="help"><h3 id="helpTitle"></h3><dl id="help"></dl></div>
+      <div class="help slab"><h3 id="helpTitle"></h3><dl id="help"></dl></div>
     </div>
   </section>
 </main>
-<footer><span>Quimera 1.1.0</span><span data-t="foot"></span></footer>
-</div>
+<footer><span>Quimera 1.2.0</span><span data-t="foot"></span></footer>
 <script src="correo.js"></script>
 <script src="textos.js"></script>
+<script src="ondas.js"></script>
+<script src="tele.js"></script>
 <script src="quimera.js"></script>
 </body>
 </html>
