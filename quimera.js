@@ -97,10 +97,13 @@ let who = null;   // para contarle al dueño quien ha descargado
 async function unlock(email, code) {
   const r = await fetch('d/acceso.json', { cache: 'no-store' }); if (!r.ok) throw 'net'; const a = await r.json();
   // Dos listas: la del correo del dueño (CORREO) y la de respaldo, publicada aqui. Quien sale de una queda fuera de las dos
-  const g = CORREO ? await fetch(CORREO, { signal: AbortSignal.timeout(15000) }).then(r => r.json()).catch(() => null) : { entradas: {}, fuera: [] };
+  const ask = () => fetch(CORREO, { signal: AbortSignal.timeout(15000) }).then(r => r.json()), g = CORREO ? await ask().catch(() => new Promise(r => setTimeout(r, 1500)).then(ask)).catch(() => null) : { entradas: {}, fuera: [] };
   const base = await S.importKey('raw', new TextEncoder().encode(email.trim().toLowerCase() + '\n' + code.toUpperCase().replace(/[^A-Z0-9]/g, '')), 'PBKDF2', false, ['deriveBits']);
   const bits = new Uint8Array(await S.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: un64(a.sal), iterations: a.vueltas }, base, 384)), id = [...bits.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('');
-  if ([...(a.fuera || []), ...(g?.fuera || [])].includes(id)) throw 'wrong'; const mine = a.entradas[id] || g?.entradas[id]; if (!mine) throw g ? 'wrong' : 'net'; const key = await open_(bits.slice(16), mine.iv, un64(mine.dato)); return a.archivos.map(f => ({ ...f, key }));
+  if ([...(a.fuera || []), ...(g?.fuera || [])].includes(id)) throw 'wrong'; const mine = a.entradas[id] || g?.entradas[id]; if (!mine) throw g ? 'wrong' : 'net'; 
+  // cada acceso trae la clave de esta version y, si la hubo, la anterior. Los archivos dicen cual es la suya; los de la 1.0 no lo dicen y usan la mas antigua
+  const all = new Uint8Array(await open_(bits.slice(16), mine.iv, un64(mine.dato))), keys = {}; let last; for (let i = 0; i < all.length; i += 32) { last = all.slice(i, i + 32); keys[[...new Uint8Array(await S.digest('SHA-256', last)).slice(0, 4)].map(b => b.toString(16).padStart(2, '0')).join('')] = last; }
+  return a.archivos.map(f => { const key = f.kid ? keys[f.kid] : last; if (!key) throw 'net'; return { ...f, key }; });
 }
 $('#form').onsubmit = async e => {
   e.preventDefault(); const T = TXT[lang], b = $('#enter'), err = $('#error'); err.textContent = ''; if (!$('#email').value.trim() || !$('#code').value.trim()) { err.textContent = T.empty; return; }

@@ -66,6 +66,12 @@
       <div class="acts left"><button type="button" class="act" id="copyAll">Copiar todos</button><button type="button" class="act" id="csv">Descargar CSV</button></div>
       <div id="gone"></div>
     </div>
+    <details id="release" hidden>
+      <summary>Versión nueva</summary>
+      <p class="note">Antes de subir una versión, carga aquí el archivo clave-nueva.json. Quien sigue invitado entra igual; a quien hayas quitado no le servirá la clave antigua.</p>
+      <label class="pick"><span>Archivo de la clave</span><input id="key" type="file" accept=".json,application/json"></label>
+      <p class="note" id="keyMsg" role="status"></p>
+    </details>
     <p class="note"><span id="delay"></span> Quitar a alguien le cierra la entrada, pero no borra lo que ya tenga.</p>
   </section>
 </main>

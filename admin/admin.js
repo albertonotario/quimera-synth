@@ -17,17 +17,24 @@ async function goo(orden, q = {}) {
 }
 const read = async p => { const f = await gh(p); return { sha: f.sha, json: JSON.parse(new TextDecoder().decode(un64(f.content))) }; };
 const write = (p, json, sha, message) => gh(p, { message, sha, content: b64(enc.encode(JSON.stringify(json, null, 1))) });
-const why = e => ({ red: 'No hay conexión con Google. Prueba otra vez.', espera: 'Se han pedido demasiados códigos seguidos. Espera un poco y prueba otra vez.', codigo: 'Ese código no es correcto o ha caducado.', sesion: 'La sesión ha caducado. Pulsa Salir y entra otra vez.', cambio: 'La lista ha cambiado mientras tanto. Prueba otra vez.', 0: 'No hay conexión con GitHub. Prueba otra vez.', 401: 'GitHub no acepta esa llave. Puede estar mal copiada o caducada.', 403: 'A la llave le falta el permiso Contents, en Read and write.', 404: 'La llave no llega a los dos repositorios. Revisa que estén elegidos quimera-synth y quimera-invitados.', 409: 'La lista ha cambiado mientras tanto. Prueba otra vez.', 422: 'La lista ha cambiado mientras tanto. Prueba otra vez.' }[e.code] || 'Algo ha fallado. Prueba otra vez.');
+const why = e => ({ red: 'No hay conexión con Google. Prueba otra vez.', archivo: 'Ese archivo no es una clave de Quimera.', ya: 'Esa clave ya estaba puesta.', otra: 'Esa clave no sigue a la que hay ahora. Vuelve a crear los archivos de la versión.', espera: 'Se han pedido demasiados códigos seguidos. Espera un poco y prueba otra vez.', codigo: 'Ese código no es correcto o ha caducado.', sesion: 'La sesión ha caducado. Pulsa Salir y entra otra vez.', cambio: 'La lista ha cambiado mientras tanto. Prueba otra vez.', 0: 'No hay conexión con GitHub. Prueba otra vez.', 401: 'GitHub no acepta esa llave. Puede estar mal copiada o caducada.', 403: 'A la llave le falta el permiso Contents, en Read and write.', 404: 'La llave no llega a los dos repositorios. Revisa que estén elegidos quimera-synth y quimera-invitados.', 409: 'La lista ha cambiado mientras tanto. Prueba otra vez.', 422: 'La lista ha cambiado mientras tanto. Prueba otra vez.' }[e.code] || 'Algo ha fallado. Prueba otra vez.');
 
 const newCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', out = []; while (out.length < 16) for (const x of crypto.getRandomValues(new Uint8Array(32))) if (x < 248 && out.length < 16) out.push(A[x % 31]); return 'QMR-' + out.join('').match(/.{4}/g).join('-'); };
 async function entry(mail, code, d) {   // lo mismo que hace invitar/invitar.mjs
   const base = await S.importKey('raw', enc.encode(mail + '\n' + code.replace(/-/g, '')), 'PBKDF2', false, ['deriveBits']), k = new Uint8Array(await S.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: un64(d.sal), iterations: d.vueltas }, base, 384));
-  const iv = crypto.getRandomValues(new Uint8Array(12)), c = await S.encrypt({ name: 'AES-GCM', iv }, await S.importKey('raw', k.slice(16), 'AES-GCM', false, ['encrypt']), un64(d.clave));
+  const iv = crypto.getRandomValues(new Uint8Array(12)), c = await S.encrypt({ name: 'AES-GCM', iv }, await S.importKey('raw', k.slice(16), 'AES-GCM', false, ['encrypt']), new Uint8Array([d.clave, d.anterior].filter(Boolean).flatMap(x => [...un64(x)])));
   return [[...k.slice(0, 16)].map(x => x.toString(16).padStart(2, '0')).join(''), { iv: b64(iv), dato: b64(c) }];
 }
 async function build(d, old) { const entradas = {}; for (const [m, g] of Object.entries(d.gente)) { if (!g.id || !old[g.id]) { const [id, e] = await entry(m, g.codigo, d); g.id = id; entradas[id] = e; } else entradas[g.id] = old[g.id]; } return entradas; }
 const mine = d => { data = { d, live: new Set(Object.keys(d.entradas)) }; };
 async function changeMail(edit) { const { lista: d } = await goo('leer'); edit(d.gente); const entradas = await build(d, d.entradas); mine((await goo('guardar', { rev: d.rev, gente: d.gente, entradas })).lista); }
+// Version nueva: cambia la clave de los archivos y rehace el acceso de quien sigue invitado. Quien ya no esta se queda con la vieja
+async function newKey(file) {
+  let n; try { n = JSON.parse(await file.text()); } catch {} const good = k => typeof k === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(k); if (n?.quimera !== 'clave' || !good(n.clave) || !good(n.anterior)) throw new Fallo('archivo');
+  const { lista: d } = await goo('leer'); if (d.clave === n.clave) throw new Fallo('ya'); if (d.clave !== n.anterior) throw new Fallo('otra');
+  d.clave = n.clave; d.anterior = n.anterior; const entradas = await build(d, {}); mine((await goo('guardar', { rev: d.rev, gente: d.gente, entradas, clave: d.clave, anterior: d.anterior })).lista); return n.version;
+}
+$('#key').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || busy) return; const out = t => $('#keyMsg').textContent = t; busy = true; paint(); out('Cambiando la clave'); try { const v = await newKey(f); out(`Listo. Ya se puede subir la ${/^[\d.]{1,12}$/.test(v) ? v : 'versión nueva'} a la web.`); } catch (x) { out(why(x)); } busy = false; paint(); };
 // Con la llave, siempre parte de lo ultimo que hay en GitHub. Primero la lista privada y despues la web; si lo segundo falla, la persona sale como pendiente y se puede reintentar.
 async function change(message, edit) {
   const priv = await read(LISTA), d = priv.json; edit(d.gente); const pub = await read(ACCESO), entradas = await build(d, pub.json.entradas), fuera = [...new Set([...(pub.json.fuera || []), ...Object.keys(pub.json.entradas).filter(i => !entradas[i])])];
@@ -49,7 +56,7 @@ const text = g => `Te invito a probar Quimera, mi plugin de guitarra.\n\n${WEB}#
 const when = t => new Date(t).toLocaleString('es', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }), OS = { win: 'Windows', mac: 'Mac' };
 const downs = h => Object.entries(h?.descargas || {}).map(([o, v]) => `${OS[o]}, ${v.veces === 1 ? '1 vez' : v.veces + ' veces'}, la última el ${when(v.ultima)}`).join('. ');
 function book() {   // todos los correos que han tenido invitacion, tambien los que ya no la tienen
-  const H = data.d.historial; $('#book').hidden = !sesion; if (!sesion) return; $('#copyAll').hidden = $('#csv').hidden = !H; if (!H) { $('#gone').replaceChildren(); return $('#bookText').textContent = 'Actualiza el script de Google para guardar los correos y ver las descargas.'; }
+  const H = data.d.historial; $('#book').hidden = $('#release').hidden = !sesion; $('#key').disabled = busy; if (!sesion) return; $('#copyAll').hidden = $('#csv').hidden = !H; if (!H) { $('#gone').replaceChildren(); return $('#bookText').textContent = 'Actualiza el script de Google para guardar los correos y ver las descargas.'; }
   const all = Object.entries(H), got = all.filter(([, h]) => Object.keys(h.descargas).length).length; $('#bookText').textContent = `${all.length === 1 ? '1 correo' : all.length + ' correos'}, ${got} con el plugin descargado. Aquí se quedan aunque quites la invitación.`;
   $('#gone').replaceChildren(...all.filter(([, h]) => h.quitado).map(([m, h]) => {
     const row = el('div', { className: 'person' }), info = el('div'), acts = el('div', { className: 'acts' }), b = el('button', { type: 'button', className: 'act', textContent: 'Borrar del todo', disabled: busy }); b.setAttribute('aria-label', `Borrar del todo, ${m}`);
@@ -87,16 +94,16 @@ $('#enter').onsubmit = async e => {
   e.preventDefault(); const t = $('#token').value.trim(), b = $('#enter .main'); if (!t) return $('#loginError').textContent = 'Pega tu llave.'; b.disabled = true; $('#loginError').textContent = '';
   try { await enter(t); $('#token').value = ''; try { ($('#keep').checked ? localStorage : sessionStorage).setItem('quimera-llave', t); } catch {} } catch (x) { token = ''; $('#loginError').textContent = why(x); } b.disabled = false;
 };
-let reto = '';
+let reto = '', asked = 0; const device = () => { try { return localStorage.getItem('quimera-equipo') || ''; } catch { return ''; } };
 const mailError = t => $('#mailError').textContent = t;
 $('#ask').onsubmit = async e => {
-  e.preventDefault(); const m = $('#owner').value.trim(), b = $('#ask .main'); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) return mailError('Escribe tu correo.'); b.disabled = true; mailError('');
-  try { reto = (await goo('pedir', { correo: m })).reto; $('#sent').textContent = `Si ${m} es el correo del dueño, le acaba de llegar un código. Vale 10 minutos. Mira también en spam.`; $('#ask').hidden = true; $('#confirm').hidden = false; $('#pin').value = ''; $('#pin').focus(); } catch (x) { mailError(why(x)); } b.disabled = false;
+  e.preventDefault(); const m = $('#owner').value.trim(), b = $('#ask .main'); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) return mailError('Escribe tu correo.'); const left = Math.ceil((asked + 45000 - Date.now()) / 1000); if (left > 0) return mailError(`Espera ${left} segundos para pedir otro código.`); b.disabled = true; mailError('');
+  try { reto = (await goo('pedir', { correo: m, equipo: device() })).reto; asked = Date.now(); $('#sent').textContent = `Si ${m} es el correo del dueño, le llegará un código enseguida. Vale 10 minutos. Mira también en spam.`; $('#ask').hidden = true; $('#confirm').hidden = false; $('#pin').value = ''; $('#pin').focus(); } catch (x) { mailError(why(x)); } b.disabled = false;
 };
 $('#again').onclick = () => { mailError(''); $('#confirm').hidden = true; $('#ask').hidden = false; $('#owner').focus(); };
 $('#confirm').onsubmit = async e => {
   e.preventDefault(); const c = $('#pin').value.replace(/\D/g, ''), keep = $('#keepMail').checked, b = $('#confirm .main'); if (c.length !== 8) return mailError('El código tiene 8 cifras.'); b.disabled = true; mailError('');
-  try { const r = await goo('entrar', { reto, codigo: c, recordar: keep }); sesion = r.sesion; mine(r.lista); try { (keep ? localStorage : sessionStorage).setItem('quimera-sesion', sesion); } catch {} open_(); } catch (x) { mailError(why(x)); } b.disabled = false;
+  try { const r = await goo('entrar', { reto, codigo: c, recordar: keep, equipo: device() }); sesion = r.sesion; if (r.equipo) try { localStorage.setItem('quimera-equipo', r.equipo); } catch {} mine(r.lista); try { (keep ? localStorage : sessionStorage).setItem('quimera-sesion', sesion); } catch {} open_(); } catch (x) { mailError(why(x)); } b.disabled = false;
 };
 $('#out').onclick = async () => { $('#out').disabled = true; if (sesion) try { await goo('salir'); } catch {} forget(); location.reload(); };
 (async () => {
