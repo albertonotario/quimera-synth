@@ -47,6 +47,15 @@
       </div>
     </div>
   </section>
+  <section id="song">
+    <h2 data-t="songTitle"></h2>
+    <p data-t="songText"></p>
+    <div class="track">
+      <button type="button" id="songPlay"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg></button>
+      <canvas id="songWave" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="29"></canvas>
+      <span id="songTime"></span>
+    </div>
+  </section>
   <section id="inside">
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="t-synth" aria-controls="view" data-tab="synth">Synth</button>
