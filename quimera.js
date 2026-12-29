@@ -13,14 +13,19 @@ const load = n => cache[n] ??= fetch(`muestras/${n}.m4a`).then(r => { if (!r.ok)
 const source = (buf, out, at) => { const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = EDGE; s.loopEnd = EDGE + LEN; s.connect(out); s.start(0, EDGE + at % LEN); return s; };
 const gains = () => { if (!ac) return; const a = mix / 100 * Math.PI / 2; dryG.gain.setTargetAtTime(Math.cos(a), ac.currentTime, .02); wetG.gain.setTargetAtTime(Math.sin(a), ac.currentTime, .02); };
 function setState(s) { state = s; $('#play span').textContent = TXT[lang][{ stop: 'play', play: 'stop', load: 'loading' }[s]]; $('#playIcon').setAttribute('d', s === 'play' ? 'M3 3h10v10H3z' : 'M4 2.5v11l9-5.5z'); }
-function stop() { job++; dry?.stop(); wet?.stop(); dry = wet = null; setState('stop'); }
+function stop() { job++; dry?.stop(); wet?.stop(); dry = wet = null; setState('stop'); hush(); }
+// En iPhone este tipo de sonido se calla con el interruptor de silencio. Se pide el modo de reproduccion, como un reproductor de musica; en los iPhone que no lo tienen, un audio en silencio consigue lo mismo
+let quiet = null; const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const hush = () => { if (state === 'stop' && songState === 'stop') quiet?.pause(); };
 function audio() {
-  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); dryG = ac.createGain(); wetG = ac.createGain(); an = ac.createAnalyser(); an.fftSize = 2048; dryG.connect(an); wetG.connect(an); an.connect(ac.destination); gains(); }
-  ac.resume();
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; else if (IOS) { quiet ??= Object.assign(new Audio('muestras/silencio.wav'), { loop: true }); quiet.play().catch(() => {}); } } catch {}
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); dryG = ac.createGain(); wetG = ac.createGain(); an = ac.createAnalyser(); an.fftSize = 2048; dryG.connect(an); wetG.connect(an); an.connect(ac.destination); gains(); ac.onstatechange = () => { if (ac.state === 'interrupted') { stop(); songStop(); } }; }   // una llamada o el bloqueo lo cortan: se para y el siguiente toque vuelve a sonar
+  return ready();
 }
+const ready = () => Promise.race([ac.resume().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
 async function play() {
-  songStop(); audio(); const me = ++job; setState('load');
-  try { const [d, w] = await Promise.all([load(`${take + 1}-dry`), load(SOUNDS[cur][0])]); if (me !== job) return; t0 = ac.currentTime; dry = source(d, dryG, 0); wet = source(w, wetG, 0); setState('play'); draw(); }
+  songStop(); const on = audio(), me = ++job; setState('load');
+  try { const [d, w] = await Promise.all([load(`${take + 1}-dry`), load(SOUNDS[cur][0]), on]); if (me !== job) return; t0 = ac.currentTime; dry = source(d, dryG, 0); wet = source(w, wetG, 0); setState('play'); draw(); }
   catch { if (me === job) setState('stop'); }
 }
 async function pick(d) {
@@ -53,10 +58,10 @@ function songDraw() {
   $('#songTime').textContent = `${clock(p)} / ${clock(SONG)}`; sw.setAttribute('aria-valuenow', Math.floor(p)); sw.setAttribute('aria-valuetext', clock(p)); if (song) requestAnimationFrame(songDraw);
 }
 function songSet(s) { songState = s; $('#songPlay').setAttribute('aria-label', `${TXT[lang][{ stop: 'play', play: 'stop', load: 'loading' }[s]]}: ${TXT[lang].songTitle}`); $('#songPlay path').setAttribute('d', s === 'play' ? 'M3 3h10v10H3z' : 'M4 2.5v11l9-5.5z'); }
-function songStop() { songJob++; if (song) { songAt = songPos(); song.stop(); song = null; } songSet('stop'); songDraw(); }
+function songStop() { songJob++; if (song) { songAt = songPos(); song.stop(); song = null; } songSet('stop'); songDraw(); hush(); }
 async function songPlay() {
-  stop(); audio(); const me = ++songJob; songSet('load');
-  try { const b = await load('mezcla'); if (me !== songJob) return; song = ac.createBufferSource(); song.buffer = b; song.loop = true; song.loopStart = EDGE; song.loopEnd = EDGE + SONG; song.connect(ac.destination); song.start(0, EDGE + songAt); songT = ac.currentTime - songAt; songSet('play'); songDraw(); }
+  stop(); const on = audio(), me = ++songJob; songSet('load');
+  try { const [b] = await Promise.all([load('mezcla'), on]); if (me !== songJob) return; song = ac.createBufferSource(); song.buffer = b; song.loop = true; song.loopStart = EDGE; song.loopEnd = EDGE + SONG; song.connect(ac.destination); song.start(0, EDGE + songAt); songT = ac.currentTime - songAt; songSet('play'); songDraw(); }
   catch { if (me === songJob) songSet('stop'); }
 }
 function songSeek(t) { const on = songState === 'play'; if (on) songStop(); songAt = Math.max(0, Math.min(SONG - .05, t)); on ? songPlay() : songDraw(); }
